@@ -1,0 +1,232 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Private user account profile, coin balance, and plan metadata owned strictly by the authenticated user.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "name": {
+          "type": "string",
+          "description": "User display name."
+        },
+        "username": {
+          "type": "string",
+          "description": "Public handle / username slug."
+        },
+        "email": {
+          "type": "string",
+          "description": "User email address from Google Sign-In (PII, owner-only)."
+        },
+        "phone": {
+          "type": "string",
+          "description": "User phone number (PII, owner-only)."
+        },
+        "bio": {
+          "type": "string",
+          "description": "Short profile status/bio."
+        },
+        "avatarColorIndex": {
+          "type": "integer",
+          "description": "Index for fallback avatar color."
+        },
+        "coinBalance": {
+          "type": "integer",
+          "description": "User wallet coin balance."
+        },
+        "plan": {
+          "type": "string",
+          "enum": ["Gratis", "CuitCuit Plus", "CuitCuit Pro"],
+          "description": "Active account tier."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "name", "username", "createdAt", "updatedAt"]
+    },
+    "Contact": {
+      "title": "Contact",
+      "description": "Owner-scoped E2EE contact entry synced across the user's devices.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "name": {
+          "type": "string",
+          "description": "Contact display name."
+        },
+        "phone": {
+          "type": "string",
+          "description": "Contact phone number."
+        },
+        "about": {
+          "type": "string",
+          "description": "Contact status or bio line."
+        },
+        "avatarColor": {
+          "type": "string",
+          "description": "Hex color string for avatar badge."
+        },
+        "online": {
+          "type": "boolean",
+          "description": "Whether the contact is marked online."
+        },
+        "lastSeen": {
+          "type": "string",
+          "description": "Human-readable last seen status."
+        },
+        "publicKeyFingerprint": {
+          "type": "string",
+          "description": "SHA-256 E2EE public key fingerprint."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Creation timestamp written with FieldValue.serverTimestamp()."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Last update timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "name", "phone", "about", "avatarColor", "online", "lastSeen", "publicKeyFingerprint", "createdAt", "updatedAt"]
+    },
+    "Message": {
+      "title": "Message",
+      "description": "End-to-end encrypted message payload stored under the owner's account.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "chatId": {
+          "type": "string",
+          "description": "Identifier of the contact/conversation."
+        },
+        "senderId": {
+          "type": "string",
+          "description": "Sender identifier ('me' or contact ID)."
+        },
+        "ciphertext": {
+          "type": "string",
+          "description": "AES-256 encrypted message ciphertext."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["sent", "delivered", "read"],
+          "description": "Delivery state."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Message timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "chatId", "senderId", "ciphertext", "status", "createdAt"]
+    },
+    "StatusUpdate": {
+      "title": "StatusUpdate",
+      "description": "Owner-scoped status/story text entry.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "contactId": {
+          "type": "string",
+          "description": "Author identifier ('me' or contact ID)."
+        },
+        "contactName": {
+          "type": "string",
+          "description": "Author display name."
+        },
+        "text": {
+          "type": "string",
+          "description": "Status update text content."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Status timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "contactId", "contactName", "text", "createdAt"]
+    },
+    "CallLog": {
+      "title": "CallLog",
+      "description": "Owner-scoped encrypted call log entry.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the owner."
+        },
+        "contactId": {
+          "type": "string",
+          "description": "Contact identifier."
+        },
+        "contactName": {
+          "type": "string",
+          "description": "Contact display name."
+        },
+        "callType": {
+          "type": "string",
+          "enum": ["incoming", "outgoing", "missed"],
+          "description": "Direction/outcome of call."
+        },
+        "video": {
+          "type": "boolean",
+          "description": "True if video call, false if voice call."
+        },
+        "duration": {
+          "type": "string",
+          "description": "Formatted duration label."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Call timestamp written with FieldValue.serverTimestamp()."
+        }
+      },
+      "required": ["userId", "contactId", "contactName", "callType", "video", "duration", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private authenticated user profile document."
+    },
+    "/users/{userId}/contacts/{contactId}": {
+      "schema": { "$ref": "#/entities/Contact" },
+      "description": "Owner-scoped E2EE contacts collection."
+    },
+    "/users/{userId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/Message" },
+      "description": "Owner-scoped E2EE encrypted messages collection."
+    },
+    "/users/{userId}/statuses/{statusId}": {
+      "schema": { "$ref": "#/entities/StatusUpdate" },
+      "description": "Owner-scoped status updates collection."
+    },
+    "/users/{userId}/calls/{callId}": {
+      "schema": { "$ref": "#/entities/CallLog" },
+      "description": "Owner-scoped call logs collection."
+    }
+  }
+}

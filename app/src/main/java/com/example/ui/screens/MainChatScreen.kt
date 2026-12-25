@@ -217,7 +217,6 @@ fun MainChatScreen(
                     tint = Color(0xFFC24141),
                     onClick = {
                         scope.launch { drawerState.close() }
-                        CuitCuitFeatureStore.setAuthSession(context, false)
                         Toast.makeText(context, "Berhasil keluar", Toast.LENGTH_SHORT).show()
                         onLogout()
                     }

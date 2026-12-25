@@ -1,0 +1,198 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUserProfile(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.username is string && data.username.size() >= 1 && data.username.size() <= 50 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 120)) &&
+        (!('phone' in data) || (data.phone is string && data.phone.size() <= 40)) &&
+        (!('bio' in data) || (data.bio is string && data.bio.size() <= 200)) &&
+        (!('avatarColorIndex' in data) || (data.avatarColorIndex is int && data.avatarColorIndex >= 0 && data.avatarColorIndex <= 20)) &&
+        (!('coinBalance' in data) || (data.coinBalance is int && data.coinBalance >= 0)) &&
+        (!('plan' in data) || (data.plan is string && data.plan in ['Gratis', 'CuitCuit Plus', 'CuitCuit Pro'])) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidContact(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.phone is string && data.phone.size() <= 40 &&
+        data.about is string && data.about.size() <= 200 &&
+        data.avatarColor is string && data.avatarColor.size() >= 1 && data.avatarColor.size() <= 20 &&
+        data.online is bool &&
+        data.lastSeen is string && data.lastSeen.size() <= 60 &&
+        data.publicKeyFingerprint is string && data.publicKeyFingerprint.size() <= 100 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidMessage(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.chatId is string && data.chatId.size() >= 1 && data.chatId.size() <= 128 &&
+        data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+        data.ciphertext is string && data.ciphertext.size() >= 1 && data.ciphertext.size() <= 10000 &&
+        data.status is string && data.status in ['sent', 'delivered', 'read'] &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidStatus(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.contactId is string && data.contactId.size() >= 1 && data.contactId.size() <= 128 &&
+        data.contactName is string && data.contactName.size() >= 1 && data.contactName.size() <= 80 &&
+        data.text is string && data.text.size() >= 1 && data.text.size() <= 500 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidCall(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.contactId is string && data.contactId.size() >= 1 && data.contactId.size() <= 128 &&
+        data.contactName is string && data.contactName.size() >= 1 && data.contactName.size() <= 80 &&
+        data.callType is string && data.callType in ['incoming', 'outgoing', 'missed'] &&
+        data.video is bool &&
+        data.duration is string && data.duration.size() <= 20 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if isOwner(userId);
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll(['userId', 'name', 'username', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'name', 'username', 'email', 'phone', 'bio', 'avatarColorIndex', 'coinBalance', 'plan', 'createdAt', 'updatedAt']) &&
+        isValidUserProfile(incoming());
+
+      allow update: if isValidUserProfile(incoming()) &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'username', 'email', 'phone', 'bio', 'avatarColorIndex', 'coinBalance', 'plan', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+
+      match /contacts/{contactId} {
+        allow get: if isValidId(userId) && isValidId(contactId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(contactId) &&
+          isOwner(userId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().keys().hasAll(['userId', 'name', 'phone', 'about', 'avatarColor', 'online', 'lastSeen', 'publicKeyFingerprint', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'name', 'phone', 'about', 'avatarColor', 'online', 'lastSeen', 'publicKeyFingerprint', 'createdAt', 'updatedAt']) &&
+          isValidContact(incoming());
+
+        allow update: if isValidContact(incoming()) &&
+          isValidId(userId) && isValidId(contactId) &&
+          isOwner(userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'about', 'avatarColor', 'online', 'lastSeen', 'publicKeyFingerprint', 'updatedAt']);
+
+        allow delete: if isValidId(userId) && isValidId(contactId) && isOwner(userId);
+      }
+
+      match /messages/{messageId} {
+        allow get: if isValidId(userId) && isValidId(messageId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(messageId) &&
+          isOwner(userId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().keys().hasAll(['userId', 'chatId', 'senderId', 'ciphertext', 'status', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'chatId', 'senderId', 'ciphertext', 'status', 'createdAt']) &&
+          isValidMessage(incoming());
+
+        allow update: if isValidMessage(incoming()) &&
+          isValidId(userId) && isValidId(messageId) &&
+          isOwner(userId) &&
+          incoming().userId == existing().userId &&
+          incoming().chatId == existing().chatId &&
+          incoming().senderId == existing().senderId &&
+          incoming().ciphertext == existing().ciphertext &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+
+        allow delete: if isValidId(userId) && isValidId(messageId) && isOwner(userId);
+      }
+
+      match /statuses/{statusId} {
+        allow get: if isValidId(userId) && isValidId(statusId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(statusId) &&
+          isOwner(userId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().keys().hasAll(['userId', 'contactId', 'contactName', 'text', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'contactId', 'contactName', 'text', 'createdAt']) &&
+          isValidStatus(incoming());
+
+        allow update: if isValidStatus(incoming()) &&
+          isValidId(userId) && isValidId(statusId) &&
+          isOwner(userId) &&
+          incoming().userId == existing().userId &&
+          incoming().contactId == existing().contactId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['contactName', 'text']);
+
+        allow delete: if isValidId(userId) && isValidId(statusId) && isOwner(userId);
+      }
+
+      match /calls/{callId} {
+        allow get: if isValidId(userId) && isValidId(callId) && isOwner(userId);
+        allow list: if isOwner(userId);
+
+        allow create: if isValidId(userId) && isValidId(callId) &&
+          isOwner(userId) &&
+          incoming().userId == request.auth.uid &&
+          incoming().keys().hasAll(['userId', 'contactId', 'contactName', 'callType', 'video', 'duration', 'createdAt']) &&
+          incoming().keys().hasOnly(['userId', 'contactId', 'contactName', 'callType', 'video', 'duration', 'createdAt']) &&
+          isValidCall(incoming());
+
+        allow update: if isValidCall(incoming()) &&
+          isValidId(userId) && isValidId(callId) &&
+          isOwner(userId) &&
+          incoming().userId == existing().userId &&
+          incoming().contactId == existing().contactId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['duration', 'callType']);
+
+        allow delete: if isValidId(userId) && isValidId(callId) && isOwner(userId);
+      }
+    }
+  }
+}
