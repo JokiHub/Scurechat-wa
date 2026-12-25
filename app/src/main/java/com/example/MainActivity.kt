@@ -26,9 +26,13 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.lifecycle.viewmodel.viewModelFactory
 import com.example.data.FirestoreChatRepository
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import com.example.ui.ChatViewModel
 import com.example.ui.screens.AppLockScreen
 import com.example.ui.screens.AuthScreen
@@ -48,8 +52,10 @@ import com.google.firebase.firestore.FirebaseFirestore
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        SoundAndNotificationManager.ensureChannels(this)
         enableEdgeToEdge()
+        lifecycleScope.launch(Dispatchers.IO) {
+            SoundAndNotificationManager.ensureChannels(applicationContext)
+        }
         setContent {
             val context = LocalContext.current
             val app = application
@@ -59,17 +65,6 @@ class MainActivity : ComponentActivity() {
             val notificationPermissionLauncher = rememberLauncherForActivityResult(
                 contract = ActivityResultContracts.RequestPermission()
             ) { }
-            LaunchedEffect(Unit) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                    val granted = ContextCompat.checkSelfPermission(
-                        context,
-                        Manifest.permission.POST_NOTIFICATIONS
-                    ) == PackageManager.PERMISSION_GRANTED
-                    if (!granted) {
-                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    }
-                }
-            }
 
             val firestoreDb = remember {
                 FirebaseFirestore.getInstance(context.getString(R.string.firestore_database_id))
@@ -160,6 +155,19 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             )
+
+                            LaunchedEffect(uid) {
+                                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                                    delay(500L)
+                                    val granted = ContextCompat.checkSelfPermission(
+                                        context,
+                                        Manifest.permission.POST_NOTIFICATIONS
+                                    ) == PackageManager.PERMISSION_GRANTED
+                                    if (!granted) {
+                                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                                    }
+                                }
+                            }
 
                             LaunchedEffect(uid, pendingDisplayName, pendingBio) {
                                 val effectiveName = pendingDisplayName?.takeIf { it.isNotBlank() }
