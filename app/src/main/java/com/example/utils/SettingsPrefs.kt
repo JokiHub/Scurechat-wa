@@ -35,12 +35,12 @@ val ChatThemePresets: List<ChatThemePreset> = listOf(
         name = "Emerald Segar",
         description = "Hijau toska lembut bawaan CuitCuit",
         isDark = false,
-        primaryHex = 0xFF00897B,
+        primaryHex = 0xFF108B78,
         primaryContainerHex = 0xFFD7F7EC,
         onPrimaryContainerHex = 0xFF004D3D,
         bubbleOutHex = 0xFFD9FDD3,
         bubbleOutTextHex = 0xFF0B3B34,
-        backgroundHex = 0xFFF4F6F8,
+        backgroundHex = 0xFFF4F7F6,
         surfaceHex = 0xFFFFFFFF
     ),
     ChatThemePreset(

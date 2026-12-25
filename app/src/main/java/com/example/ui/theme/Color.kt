@@ -4,7 +4,7 @@ import androidx.compose.ui.graphics.Color
 
 // Brand & Accent Colors
 val WhatsAppGreen = Color(0xFF25D366)
-val EmeraldPrimary = Color(0xFF00A884)
+val EmeraldPrimary = Color(0xFF108B78)
 val WhatsAppTealDark = Color(0xFF075E54)
 val WhatsAppTealLight = Color(0xFF128C7E)
 val WhatsAppBlue = Color(0xFF34B7F1)
@@ -24,18 +24,18 @@ val DarkTextSecondary = Color(0xFF8696A0)
 val DarkOutline = Color(0xFF222E35)
 
 // Light Theme Palette
-val LightBackground = Color(0xFFF4F6F8)
+val LightBackground = Color(0xFFF4F7F6)
 val LightSurface = Color(0xFFFFFFFF)
-val LightSurfaceVariant = Color(0xFFEBF0F2)
+val LightSurfaceVariant = Color(0xFFFBFCFC)
 val LightPrimaryContainer = Color(0xFFD7F7EC)
 val LightOnPrimaryContainer = Color(0xFF004D3D)
 val LightSecondaryContainer = Color(0xFFE6F4F1)
 val LightOnSecondaryContainer = Color(0xFF0B3B34)
 val LightBubbleIn = Color(0xFFFFFFFF)
 val LightBubbleOut = Color(0xFFD9FDD3)
-val LightTextPrimary = Color(0xFF111B21)
-val LightTextSecondary = Color(0xFF667781)
-val LightOutline = Color(0xFFE3E8EB)
+val LightTextPrimary = Color(0xFF17312E)
+val LightTextSecondary = Color(0xFF71817E)
+val LightOutline = Color(0xFFE5ECE9)
 
 // Avatar Accent Palette
 val AvatarColors = listOf(

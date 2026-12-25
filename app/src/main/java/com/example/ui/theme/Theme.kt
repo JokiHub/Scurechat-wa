@@ -42,6 +42,7 @@ private val LightColorScheme = lightColorScheme(
     onSurface = LightTextPrimary,
     surfaceVariant = LightSurfaceVariant,
     onSurfaceVariant = LightTextSecondary,
+    outline = LightOutline,
     outlineVariant = LightOutline
 )
 
