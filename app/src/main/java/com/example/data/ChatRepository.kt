@@ -70,7 +70,7 @@ class ChatRepository(private val chatDao: ChatDao) {
                 Triple("contact_1", "me", "Ya, betul! Semua data tersimpan di database lokal Room dan dienkripsi AES-256."),
                 Triple("contact_2", "contact_2", "Hebat sekali, tidak ada data yang dikirim ke server luar."),
                 Triple("contact_3", "contact_3", "Kirim file atau gambar juga aman secara lokal."),
-                Triple("contact_4", "contact_4", "Selamat datang di SecureChat! Semua komunikasi aman dan privat.")
+                Triple("contact_4", "contact_4", "Selamat datang di CuitCuit! Semua komunikasi aman dan privat.")
             )
 
             for ((chatId, senderId, text) in initialMsgs) {

@@ -247,7 +247,7 @@ fun SettingsTab(
         }
 
         Text(
-            text = "SecureChat v1.0.0 • Enkripsi End-to-End Lokal (AES-256)",
+            text = "CuitCuit v1.0.0 • Enkripsi End-to-End Lokal (AES-256)",
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             modifier = Modifier

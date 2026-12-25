@@ -245,11 +245,11 @@ fun ProfileAccountDialog(
                 onClick = {
                     onSave(
                         UserProfile(
-                            name = name.trim().ifEmpty { "Pengguna SecureChat" },
-                            username = username.trim().lowercase().replace(" ", "-").ifEmpty { "pengguna-securechat" },
-                            email = email.trim().ifEmpty { "pengguna@securechat.local" },
+                            name = name.trim().ifEmpty { "Pengguna CuitCuit" },
+                            username = username.trim().lowercase().replace(" ", "-").ifEmpty { "pengguna-cuitcuit" },
+                            email = email.trim().ifEmpty { "pengguna@cuitcuit.local" },
                             phone = phone.trim(),
-                            bio = bio.trim().ifEmpty { "Halo! Saya menggunakan SecureChat." },
+                            bio = bio.trim().ifEmpty { "Halo! Saya menggunakan CuitCuit." },
                             avatarUri = avatarUri,
                             avatarColorIndex = colorIndex
                         )
@@ -893,7 +893,7 @@ fun SecuritySettingsDialog(
                     }
                 }
                 Text(
-                    text = "Gunakan sensor sidik jari / biometrik perangkat untuk membuka aplikasi SecureChat. Mengaktifkan sidik jari akan menonaktifkan PIN secara otomatis.",
+                    text = "Gunakan sensor sidik jari / biometrik perangkat untuk membuka aplikasi CuitCuit. Mengaktifkan sidik jari akan menonaktifkan PIN secara otomatis.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1018,7 +1018,7 @@ fun SecuritySettingsDialog(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Masukkan alamat Gmail yang ingin ditautkan ke SecureChat (disimpan lokal hingga Firebase Auth / Credential Manager diaktifkan).",
+                        text = "Masukkan alamat Gmail yang ingin ditautkan ke CuitCuit (disimpan lokal hingga Firebase Auth / Credential Manager diaktifkan).",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -1194,7 +1194,7 @@ fun ThemeSettingsDialog(
                     shadowElevation = 0.5.dp
                 ) {
                     Text(
-                        text = "Halo! Tema baru SecureChat kamu keren banget.",
+                        text = "Halo! Tema baru CuitCuit kamu keren banget.",
                         style = MaterialTheme.typography.bodySmall,
                         color = if (activePreset.isDark) Color(0xFFE9EDEF) else Color(0xFF111B21),
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp)
@@ -1345,7 +1345,7 @@ fun BackupSettingsDialog(
                 }
                 Text(
                     text = if (settings.googleLinked && settings.googleAccountEmail.isNotBlank()) {
-                        "Tujuan: ${settings.googleAccountEmail} • Folder: SecureChat Backups"
+                        "Tujuan: ${settings.googleAccountEmail} • Folder: CuitCuit Backups"
                     } else {
                         "Hubungkan akun Google di menu Keamanan agar cadangan terenkripsi dapat diunggah ke Drive."
                     },

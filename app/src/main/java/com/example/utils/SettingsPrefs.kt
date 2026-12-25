@@ -33,7 +33,7 @@ val ChatThemePresets: List<ChatThemePreset> = listOf(
     ChatThemePreset(
         id = "emerald",
         name = "Emerald Segar",
-        description = "Hijau toska lembut bawaan SecureChat",
+        description = "Hijau toska lembut bawaan CuitCuit",
         isDark = false,
         primaryHex = 0xFF00897B,
         primaryContainerHex = 0xFFD7F7EC,
@@ -163,11 +163,11 @@ val ChatThemePresets: List<ChatThemePreset> = listOf(
 )
 
 data class UserProfile(
-    val name: String = "Pengguna SecureChat",
-    val username: String = "pengguna-securechat",
-    val email: String = "pengguna@securechat.local",
+    val name: String = "Pengguna CuitCuit",
+    val username: String = "pengguna-cuitcuit",
+    val email: String = "pengguna@cuitcuit.local",
     val phone: String = "+62812...",
-    val bio: String = "Halo! Saya menggunakan SecureChat.",
+    val bio: String = "Halo! Saya menggunakan CuitCuit.",
     val avatarUri: String? = null,
     val avatarColorIndex: Int = 4
 )
@@ -260,11 +260,11 @@ object SettingsPrefs {
     fun loadProfile(context: Context): UserProfile {
         val p = prefs(context)
         return UserProfile(
-            name = p.getString(KEY_NAME, "Pengguna SecureChat") ?: "Pengguna SecureChat",
-            username = p.getString(KEY_USERNAME, "pengguna-securechat") ?: "pengguna-securechat",
-            email = p.getString(KEY_EMAIL, "pengguna@securechat.local") ?: "pengguna@securechat.local",
+            name = p.getString(KEY_NAME, "Pengguna CuitCuit") ?: "Pengguna CuitCuit",
+            username = p.getString(KEY_USERNAME, "pengguna-cuitcuit") ?: "pengguna-cuitcuit",
+            email = p.getString(KEY_EMAIL, "pengguna@cuitcuit.local") ?: "pengguna@cuitcuit.local",
             phone = p.getString(KEY_PHONE, "+62812...") ?: "+62812...",
-            bio = p.getString(KEY_BIO, "Halo! Saya menggunakan SecureChat.") ?: "Halo! Saya menggunakan SecureChat.",
+            bio = p.getString(KEY_BIO, "Halo! Saya menggunakan CuitCuit.") ?: "Halo! Saya menggunakan CuitCuit.",
             avatarUri = p.getString(KEY_AVATAR_URI, null)?.takeIf { it.isNotBlank() },
             avatarColorIndex = p.getInt(KEY_AVATAR_COLOR, 4)
         )

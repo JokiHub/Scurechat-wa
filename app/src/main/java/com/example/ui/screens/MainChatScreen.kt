@@ -7,6 +7,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.*
+import com.example.R
+import androidx.compose.ui.res.painterResource
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -120,8 +123,13 @@ fun MainChatScreen(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.cuitcuit_logo),
+                                    contentDescription = "CuitCuit",
+                                    modifier = Modifier.size(28.dp)
+                                )
                                 Text(
-                                    text = "SecureChat",
+                                    text = "CuitCuit",
                                     style = MaterialTheme.typography.titleLarge,
                                     color = MaterialTheme.colorScheme.onSurface
                                 )
@@ -391,7 +399,7 @@ fun MainChatScreen(
             title = { Text("Tentang Enkripsi Lokal") },
             text = {
                 Text(
-                    "Semua pesan di SecureChat dienkripsi secara lokal menggunakan AES-256 sebelum disimpan ke database Room perangkat Anda. Tidak ada data yang diunggah ke cloud.",
+                    "Semua pesan di CuitCuit dienkripsi secara lokal menggunakan AES-256 sebelum disimpan ke database Room perangkat Anda. Tidak ada data yang diunggah ke cloud.",
                     style = MaterialTheme.typography.bodyMedium
                 )
             },

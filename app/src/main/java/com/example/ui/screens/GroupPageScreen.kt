@@ -702,7 +702,7 @@ private fun CommunitySettingsEditor(
                     Button(
                         onClick = {
                             val finalName = name.trim().ifEmpty {
-                                if (isGroup) "Grup SecureChat" else "Halaman SecureChat"
+                                if (isGroup) "Grup CuitCuit" else "Halaman CuitCuit"
                             }
                             val finalSlug = username.trim().ifEmpty { GroupPageStore.slugify(finalName) }
                             onSave(

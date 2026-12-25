@@ -56,7 +56,7 @@ object GroupPageStore {
         CommunityItem(
             id = "sample-group-1",
             type = CommunityType.GROUP,
-            name = "Komunitas SecureChat",
+            name = "Komunitas CuitCuit",
             username = "ngopi",
             description = "Ngopi yuk sambil bahas privasi & keamanan digital",
             category = "Umum",
@@ -71,7 +71,7 @@ object GroupPageStore {
             type = CommunityType.PAGE,
             name = "Info Keamanan Lokal",
             username = "info-keamanan-lokal",
-            description = "Halaman resmi tips enkripsi dan pembaruan komunitas SecureChat.",
+            description = "Halaman resmi tips enkripsi dan pembaruan komunitas CuitCuit.",
             category = "Komunitas",
             privacy = pagePrivacyOptions.first(),
             avatarColorIndex = 5,
