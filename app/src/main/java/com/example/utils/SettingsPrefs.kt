@@ -2,6 +2,9 @@ package com.example.utils
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.auth
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -255,17 +258,10 @@ data class AppSettings(
     // Obrolan
     val enterToSend: Boolean = true,
     val fontSizeLabel: String = "Sedang (Standar)",
-<<<<<<< HEAD
     // Keamanan (PIN & sidik jari hanya berlaku saat kirim gift dan penarikan)
     val biometricEnabled: Boolean = true,
     val biometricOnOpen: Boolean = false,
     val biometricOnCiphertext: Boolean = false,
-=======
-    // Keamanan (dapat aktif bersamaan: sidik jari & PIN)
-    val biometricEnabled: Boolean = true,
-    val biometricOnOpen: Boolean = true,
-    val biometricOnCiphertext: Boolean = true,
->>>>>>> 3e7862e732fd9744034ea8b172b29d49e7de83bb
     val pinEnabled: Boolean = true,
     val pinOnOpen: Boolean = false,
     val pinOnCiphertext: Boolean = false,
@@ -294,6 +290,10 @@ data class BackupRecord(
 
 object SettingsPrefs {
     private const val PREF_NAME = "securechat_settings"
+    private const val GOOGLE_BINDINGS_PREF_NAME = "securechat_google_bindings"
+    private const val ACTIVE_UID_PREF_NAME = "securechat_active_session"
+    private const val KEY_ACTIVE_UID = "active_uid"
+    private const val KEY_GOOGLE_AUTO_SYNCED = "sec_google_auto_synced"
 
     private const val KEY_NAME = "profile_name"
     private const val KEY_USERNAME = "profile_username"
@@ -336,8 +336,121 @@ object SettingsPrefs {
     private const val KEY_LAST_BACKUP = "last_backup_date"
     private const val KEY_BACKUP_LIST = "backup_records_json"
 
-    private fun prefs(context: Context): SharedPreferences =
-        context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+    private fun sanitizeUid(uid: String): String =
+        uid.trim().replace(Regex("[^A-Za-z0-9._-]"), "_")
+
+    fun setActiveAccountUid(context: Context, uid: String?) {
+        val clean = uid?.trim().orEmpty()
+        context.getSharedPreferences(ACTIVE_UID_PREF_NAME, Context.MODE_PRIVATE)
+            .edit()
+            .putString(KEY_ACTIVE_UID, clean)
+            .apply()
+    }
+
+    fun getActiveAccountUid(context: Context): String {
+        val liveUid = runCatching { Firebase.auth.currentUser?.uid }.getOrNull()?.trim().orEmpty()
+        if (liveUid.isNotBlank()) return liveUid
+        return context.getSharedPreferences(ACTIVE_UID_PREF_NAME, Context.MODE_PRIVATE)
+            .getString(KEY_ACTIVE_UID, "")
+            .orEmpty()
+            .trim()
+    }
+
+    private fun prefs(context: Context): SharedPreferences {
+        val uid = getActiveAccountUid(context)
+        val name = if (uid.isNotBlank()) "${PREF_NAME}_${sanitizeUid(uid)}" else PREF_NAME
+        return context.getSharedPreferences(name, Context.MODE_PRIVATE)
+    }
+
+    private fun googleBindingsPrefs(context: Context): SharedPreferences =
+        context.getSharedPreferences(GOOGLE_BINDINGS_PREF_NAME, Context.MODE_PRIVATE)
+
+    private fun normalizeEmail(email: String): String = email.trim().lowercase()
+
+    fun getGoogleEmailOwnerUid(context: Context, email: String): String? {
+        val key = normalizeEmail(email)
+        if (key.isBlank()) return null
+        return googleBindingsPrefs(context).getString(key, null)?.takeIf { it.isNotBlank() }
+    }
+
+    /**
+     * Memastikan 1 akun Google hanya terhubung ke 1 akun aplikasi (UID).
+     * Mengembalikan false jika email sudah dipakai oleh UID lain di perangkat ini.
+     */
+    fun tryLinkGoogleEmail(context: Context, email: String, uid: String = getActiveAccountUid(context)): Boolean {
+        val key = normalizeEmail(email)
+        val cleanUid = uid.trim()
+        if (key.isBlank() || cleanUid.isBlank()) return false
+        val bindings = googleBindingsPrefs(context)
+        val existingOwner = bindings.getString(key, null)?.takeIf { it.isNotBlank() }
+        if (existingOwner != null && existingOwner != cleanUid) {
+            return false
+        }
+        // Lepas tautan email Google lama milik UID ini jika berbeda
+        val editor = bindings.edit()
+        for ((boundEmail, owner) in bindings.all) {
+            if (owner == cleanUid && boundEmail != key) {
+                editor.remove(boundEmail)
+            }
+        }
+        editor.putString(key, cleanUid).apply()
+        return true
+    }
+
+    fun unlinkGoogleEmailFromAccount(context: Context, uid: String = getActiveAccountUid(context)) {
+        val cleanUid = uid.trim()
+        if (cleanUid.isBlank()) return
+        val bindings = googleBindingsPrefs(context)
+        val editor = bindings.edit()
+        for ((boundEmail, owner) in bindings.all) {
+            if (owner == cleanUid) {
+                editor.remove(boundEmail)
+            }
+        }
+        editor.apply()
+    }
+
+    /**
+     * Sinkronisasi status keamanan Google sesuai metode login akun:
+     * - Login Google: otomatis terhubung & aktif untuk UID tersebut.
+     * - Login/Daftar Nomor HP: default nonaktif (harus dihubungkan manual per akun).
+     */
+    fun syncGoogleLinkForAuthUser(context: Context, user: FirebaseUser): AppSettings {
+        val uid = user.uid.trim()
+        setActiveAccountUid(context, uid)
+        val accountPrefs = context.getSharedPreferences("${PREF_NAME}_${sanitizeUid(uid)}", Context.MODE_PRIVATE)
+        val isGoogleProvider = user.providerData.any { it.providerId == "google.com" }
+        val userEmail = user.email?.trim().orEmpty()
+
+        if (isGoogleProvider && userEmail.isNotBlank()) {
+            val linkedOk = tryLinkGoogleEmail(context, userEmail, uid)
+            if (linkedOk) {
+                accountPrefs.edit()
+                    .putBoolean(KEY_GOOGLE_LINKED, true)
+                    .putString(KEY_GOOGLE_EMAIL, userEmail)
+                    .putBoolean(KEY_GOOGLE_AUTO_SYNCED, true)
+                    .apply()
+            } else {
+                accountPrefs.edit()
+                    .putBoolean(KEY_GOOGLE_LINKED, false)
+                    .putString(KEY_GOOGLE_EMAIL, "")
+                    .putBoolean(KEY_GOOGLE_AUTO_SYNCED, true)
+                    .apply()
+            }
+        } else {
+            // Login/daftar via nomor HP: jangan pernah aktifkan otomatis dari sesi lain.
+            // Jika belum pernah dihubungkan manual pada UID ini, pastikan status nonaktif.
+            val hasManualSync = accountPrefs.getBoolean(KEY_GOOGLE_AUTO_SYNCED, false)
+            if (!hasManualSync) {
+                accountPrefs.edit()
+                    .putBoolean(KEY_GOOGLE_LINKED, false)
+                    .putString(KEY_GOOGLE_EMAIL, "")
+                    .putBoolean(KEY_GOOGLE_AUTO_SYNCED, true)
+                    .apply()
+            }
+        }
+        return loadSettings(context)
+    }
 
     fun loadProfile(context: Context): UserProfile {
         val p = prefs(context)
@@ -381,13 +494,8 @@ object SettingsPrefs {
             enterToSend = p.getBoolean(KEY_ENTER_SEND, true),
             fontSizeLabel = p.getString(KEY_FONT_SIZE, "Sedang (Standar)") ?: "Sedang (Standar)",
             biometricEnabled = p.getBoolean(KEY_BIO_ENABLED, true),
-<<<<<<< HEAD
             biometricOnOpen = false,
             biometricOnCiphertext = false,
-=======
-            biometricOnOpen = p.getBoolean(KEY_BIO_OPEN, true),
-            biometricOnCiphertext = p.getBoolean(KEY_BIO_CIPHER, true),
->>>>>>> 3e7862e732fd9744034ea8b172b29d49e7de83bb
             pinEnabled = p.getBoolean(KEY_PIN_ENABLED, true),
             pinOnOpen = false,
             pinOnCiphertext = false,

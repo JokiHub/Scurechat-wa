@@ -78,7 +78,16 @@ class MainActivity : ComponentActivity() {
 
             DisposableEffect(Unit) {
                 val authListener = FirebaseAuth.AuthStateListener { firebaseAuth ->
-                    currentUser = firebaseAuth.currentUser
+                    val nextUser = firebaseAuth.currentUser
+                    currentUser = nextUser
+                    if (nextUser != null) {
+                        currentSettings = SettingsPrefs.syncGoogleLinkForAuthUser(context, nextUser)
+                    } else {
+                        SettingsPrefs.setActiveAccountUid(context, null)
+                        currentSettings = SettingsPrefs.loadSettings(context)
+                    }
+                    themeMode = currentSettings.themeMode
+                    themePresetId = currentSettings.themePresetId
                 }
                 Firebase.auth.addAuthStateListener(authListener)
                 onDispose { Firebase.auth.removeAuthStateListener(authListener) }
@@ -87,13 +96,6 @@ class MainActivity : ComponentActivity() {
             var currentSettings by remember { mutableStateOf(SettingsPrefs.loadSettings(context)) }
             var themeMode by remember { mutableStateOf(currentSettings.themeMode) }
             var themePresetId by remember { mutableStateOf(currentSettings.themePresetId) }
-<<<<<<< HEAD
-=======
-
-            val needsAppLock = (currentSettings.pinEnabled && currentSettings.pinOnOpen) ||
-                (currentSettings.biometricEnabled && currentSettings.biometricOnOpen)
-            var isUnlocked by remember { mutableStateOf(!needsAppLock) }
->>>>>>> 3e7862e732fd9744034ea8b172b29d49e7de83bb
 
             val lifecycleOwner = LocalLifecycleOwner.current
             DisposableEffect(lifecycleOwner) {
@@ -124,26 +126,19 @@ class MainActivity : ComponentActivity() {
                             onAuthenticated = { displayName, bio, _ ->
                                 pendingDisplayName = displayName
                                 pendingBio = bio
-                                currentUser = Firebase.auth.currentUser
-<<<<<<< HEAD
-                                currentSettings = SettingsPrefs.loadSettings(context)
+                                val authUser = Firebase.auth.currentUser
+                                currentUser = authUser
+                                if (authUser != null) {
+                                    currentSettings = SettingsPrefs.syncGoogleLinkForAuthUser(context, authUser)
+                                } else {
+                                    SettingsPrefs.setActiveAccountUid(context, null)
+                                    currentSettings = SettingsPrefs.loadSettings(context)
+                                }
+                                themeMode = currentSettings.themeMode
+                                themePresetId = currentSettings.themePresetId
                             }
                         )
                     }
-=======
-                                val latest = SettingsPrefs.loadSettings(context)
-                                currentSettings = latest
-                                isUnlocked = false
-                            }
-                        )
-                    }
-                    !isUnlocked -> {
-                        AppLockScreen(
-                            settings = currentSettings,
-                            onUnlocked = { isUnlocked = true }
-                        )
-                    }
->>>>>>> 3e7862e732fd9744034ea8b172b29d49e7de83bb
                     else -> {
                         key(uid) {
                             val chatViewModel: ChatViewModel = viewModel(
@@ -263,11 +258,8 @@ class MainActivity : ComponentActivity() {
                                                 credentialManager = credentialManager,
                                                 scope = scope,
                                                 onSignOutComplete = {
+                                                    SettingsPrefs.setActiveAccountUid(context, null)
                                                     currentUser = null
-<<<<<<< HEAD
-=======
-                                                    isUnlocked = false
->>>>>>> 3e7862e732fd9744034ea8b172b29d49e7de83bb
                                                 }
                                             )
                                         }

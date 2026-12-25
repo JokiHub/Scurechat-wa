@@ -98,7 +98,7 @@ fun WalletDialog(
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(Color(0xFFFEF3C7)),
+                                .background(Color(0xFFD97706).copy(alpha = 0.14f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(Icons.Outlined.AccountBalanceWallet, contentDescription = null, tint = Color(0xFFD97706))
@@ -185,8 +185,8 @@ fun WalletDialog(
                             // 1. Komisi
                             WalletMenuRow(
                                 icon = Icons.Outlined.TrendingUp,
-                                iconBg = Color(0xFFDCFCE7),
-                                iconTint = Color(0xFF15803D),
+                                iconBg = MaterialTheme.colorScheme.primaryContainer,
+                                iconTint = MaterialTheme.colorScheme.primary,
                                 title = "1. Komisi",
                                 subtitle = "Saldo komisi: ${CuitCuitFeatureStore.formatRupiah(commissionBalance)} • Referral, promosi & bagi hasil",
                                 onClick = { showCommissionDialog = true }
@@ -196,8 +196,8 @@ fun WalletDialog(
                             // 2. Rekening Tersimpan (x/5)
                             WalletMenuRow(
                                 icon = Icons.Outlined.AccountBalance,
-                                iconBg = Color(0xFFDBEAFE),
-                                iconTint = Color(0xFF1D4ED8),
+                                iconBg = Color(0xFF2563EB).copy(alpha = 0.14f),
+                                iconTint = Color(0xFF2563EB),
                                 title = "2. Rekening Tersimpan (${savedAccounts.size}/${CuitCuitFeatureStore.MAX_SAVED_ACCOUNTS})",
                                 subtitle = if (savedAccounts.isEmpty()) "Belum ada rekening bank / e-wallet" else "${savedAccounts.first().bankName} • ${savedAccounts.first().accountNumber}",
                                 onClick = { showAccountsDialog = true }
@@ -207,8 +207,8 @@ fun WalletDialog(
                             // 3. Deposit Saldo (mengikuti status di Panel Admin)
                             WalletMenuRow(
                                 icon = Icons.Outlined.AddCard,
-                                iconBg = if (adminConfig.depositEnabled) Color(0xFFDCFCE7) else Color(0xFFF3F4F6),
-                                iconTint = if (adminConfig.depositEnabled) Color(0xFF15803D) else Color(0xFF6B7280),
+                                iconBg = if (adminConfig.depositEnabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
+                                iconTint = if (adminConfig.depositEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                                 title = "3. Deposit Saldo",
                                 subtitle = if (adminConfig.depositEnabled) {
                                     "${adminConfig.depositBankName} • ${adminConfig.depositAccountNumber}"
@@ -216,8 +216,8 @@ fun WalletDialog(
                                     "Sedang dinonaktifkan sementara oleh pengelola"
                                 },
                                 badgeText = if (adminConfig.depositEnabled) "Aktif" else "Nonaktif",
-                                badgeBg = if (adminConfig.depositEnabled) Color(0xFFDCFCE7) else Color(0xFFFEE2E2),
-                                badgeTint = if (adminConfig.depositEnabled) Color(0xFF15803D) else Color(0xFFB91C1C),
+                                badgeBg = if (adminConfig.depositEnabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
+                                badgeTint = if (adminConfig.depositEnabled) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer,
                                 onClick = {
                                     if (adminConfig.depositEnabled) {
                                         showDepositRequestDialog = true
@@ -231,8 +231,8 @@ fun WalletDialog(
                             // 4. Konversi Koin <-> Rupiah
                             WalletMenuRow(
                                 icon = Icons.Outlined.SwapHoriz,
-                                iconBg = Color(0xFFEDE9FE),
-                                iconTint = Color(0xFF6D28D9),
+                                iconBg = Color(0xFF7C3AED).copy(alpha = 0.14f),
+                                iconTint = Color(0xFF7C3AED),
                                 title = "4. Konversi Koin ↔ Rupiah",
                                 subtitle = "Tukar dua arah • Min. ${CuitCuitFeatureStore.MIN_CONVERT_COINS} Koin / Rp${CuitCuitFeatureStore.MIN_CONVERT_RUPIAH}",
                                 onClick = { showConvertDialog = true }
@@ -242,7 +242,7 @@ fun WalletDialog(
                             // 5. Penarikan Saldo
                             WalletMenuRow(
                                 icon = Icons.Outlined.Payments,
-                                iconBg = Color(0xFFFEF3C7),
+                                iconBg = Color(0xFFD97706).copy(alpha = 0.14f),
                                 iconTint = Color(0xFFD97706),
                                 title = "5. Penarikan Saldo",
                                 subtitle = "Min. ${CuitCuitFeatureStore.formatRupiah(CuitCuitFeatureStore.MIN_WITHDRAW_RUPIAH)} • Admin ${CuitCuitFeatureStore.formatRupiah(CuitCuitFeatureStore.WITHDRAW_ADMIN_FEE)}",
@@ -253,8 +253,8 @@ fun WalletDialog(
                             // 6. Transfer / Gift
                             WalletMenuRow(
                                 icon = Icons.Outlined.CardGiftcard,
-                                iconBg = Color(0xFFFCE7F3),
-                                iconTint = Color(0xFFBE185D),
+                                iconBg = Color(0xFFE11D48).copy(alpha = 0.14f),
+                                iconTint = Color(0xFFE11D48),
                                 title = "6. Transfer / Gift",
                                 subtitle = "Kirim koin & hadiah ke pengguna atau grup/komunitas",
                                 onClick = { showGiftDialog = true }
@@ -273,7 +273,7 @@ fun WalletDialog(
                                         modifier = Modifier
                                             .size(38.dp)
                                             .clip(RoundedCornerShape(10.dp))
-                                            .background(Color(0xFFE0F2FE)),
+                                            .background(Color(0xFF0284C7).copy(alpha = 0.14f)),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(Icons.Outlined.QrCode2, contentDescription = null, tint = Color(0xFF0284C7), modifier = Modifier.size(20.dp))
@@ -312,8 +312,8 @@ fun WalletDialog(
                             // 8. Riwayat Transaksi
                             WalletMenuRow(
                                 icon = Icons.Outlined.ReceiptLong,
-                                iconBg = Color(0xFFE0E7FF),
-                                iconTint = Color(0xFF4338CA),
+                                iconBg = Color(0xFF4F46E5).copy(alpha = 0.14f),
+                                iconTint = Color(0xFF4F46E5),
                                 title = "8. Riwayat Transaksi",
                                 subtitle = "${transactions.size} catatan arus keluar-masuk dompet",
                                 onClick = { showHistoryDialog = true }
@@ -531,22 +531,22 @@ private fun CommissionDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Outlined.TrendingUp, contentDescription = null, tint = Color(0xFF15803D)) },
+        icon = { Icon(Icons.Outlined.TrendingUp, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
         title = { Text("Pendapatan Komisi") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Surface(
                     shape = RoundedCornerShape(12.dp),
-                    color = Color(0xFFDCFCE7),
+                    color = MaterialTheme.colorScheme.primaryContainer,
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(modifier = Modifier.padding(12.dp)) {
-                        Text("Komisi Siap Diklaim", style = MaterialTheme.typography.labelSmall, color = Color(0xFF166534))
+                        Text("Komisi Siap Diklaim", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f))
                         Text(
                             CuitCuitFeatureStore.formatRupiah(commissionBalance),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF14532D)
+                            color = MaterialTheme.colorScheme.onPrimaryContainer
                         )
                     }
                 }
@@ -574,7 +574,7 @@ private fun CommissionDialog(
                             Text(
                                 text = CuitCuitFeatureStore.formatRupiah(c.amountRupiah),
                                 style = MaterialTheme.typography.labelMedium,
-                                color = if (c.claimed) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFF15803D),
+                                color = if (c.claimed) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.primary,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -872,14 +872,14 @@ private fun WithdrawDialog(
                 if (accounts.isEmpty()) {
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = Color(0xFFFEF2F2),
+                        color = MaterialTheme.colorScheme.errorContainer,
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                             Text(
                                 "Tambahkan minimal 1 rekening bank / e-wallet terlebih dahulu sebelum mengajukan penarikan.",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = Color(0xFFB91C1C)
+                                color = MaterialTheme.colorScheme.onErrorContainer
                             )
                             TextButton(onClick = onManageAccounts) {
                                 Text("Buka Rekening Tersimpan")
@@ -1059,7 +1059,7 @@ private fun TransactionHistoryDialog(
                                 val statusColor = when (tx.status) {
                                     "Menunggu" -> Color(0xFFD97706)
                                     "Gagal" -> MaterialTheme.colorScheme.error
-                                    else -> Color(0xFF15803D)
+                                    else -> MaterialTheme.colorScheme.primary
                                 }
                                 val formattedAmount = if (tx.currency == "RP") {
                                     "${if (isPositive) "+" else ""}${CuitCuitFeatureStore.formatRupiah(tx.amount.toLong())}"
@@ -1091,7 +1091,7 @@ private fun TransactionHistoryDialog(
                                                 text = formattedAmount,
                                                 style = MaterialTheme.typography.labelLarge,
                                                 fontWeight = FontWeight.Bold,
-                                                color = if (isPositive) Color(0xFF15803D) else MaterialTheme.colorScheme.error
+                                                color = if (isPositive) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error
                                             )
                                             Text(
                                                 text = tx.status,
@@ -1417,13 +1417,12 @@ fun PublicProfileDialog(
     onSendGift: () -> Unit = {}
 ) {
     val avatarColor = AvatarColors[abs(name.hashCode()) % AvatarColors.size]
-    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
-    val sheetBg = if (isDark) MaterialTheme.colorScheme.surface else Color(0xFFF2F7F5)
-    val cardBg = if (isDark) MaterialTheme.colorScheme.surfaceVariant else Color.White
-    val primaryText = if (isDark) MaterialTheme.colorScheme.onSurface else Color(0xFF152926)
-    val secondaryText = if (isDark) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFF6B7E7B)
-    val dividerColor = if (isDark) MaterialTheme.colorScheme.outlineVariant else Color(0xFFE6ECEA)
-    val giftAccent = Color(0xFF108B78)
+    val sheetBg = MaterialTheme.colorScheme.background
+    val cardBg = MaterialTheme.colorScheme.surface
+    val primaryText = MaterialTheme.colorScheme.onSurface
+    val secondaryText = MaterialTheme.colorScheme.onSurfaceVariant
+    val dividerColor = MaterialTheme.colorScheme.outlineVariant
+    val giftAccent = MaterialTheme.colorScheme.primary
 
     Dialog(
         onDismissRequest = onDismiss,

@@ -41,6 +41,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
@@ -81,20 +82,20 @@ import com.google.firebase.auth.PhoneAuthProvider
 import kotlinx.coroutines.delay
 import kotlin.math.sin
 
-// Palet desain cuit cuit
-private val CuitPrimary = Color(0xFF108B78)
-private val CuitBackground = Color(0xFFF4F7F6)
-private val CuitSurface = Color(0xFFFFFFFF)
-private val CuitInputBg = Color(0xFFFBFCFC)
-private val CuitBorder = Color(0xFFE5ECE9)
-private val CuitHeading = Color(0xFF17312E)
-private val CuitLabel = Color(0xFF3C514D)
-private val CuitSubtitle = Color(0xFF71817E)
-private val CuitMuted = Color(0xFF879591)
-private val CuitDividerText = Color(0xFF91A09D)
-private val CuitErrorBg = Color(0xFFFFE4E6)
-private val CuitErrorBorder = Color(0xFFFECDD3)
-private val CuitErrorText = Color(0xFF9F1239)
+// Palet desain mengikuti tema aktif (MaterialTheme.colorScheme)
+private val CuitPrimary @Composable get() = MaterialTheme.colorScheme.primary
+private val CuitBackground @Composable get() = MaterialTheme.colorScheme.background
+private val CuitSurface @Composable get() = MaterialTheme.colorScheme.surface
+private val CuitInputBg @Composable get() = MaterialTheme.colorScheme.surfaceVariant
+private val CuitBorder @Composable get() = MaterialTheme.colorScheme.outlineVariant
+private val CuitHeading @Composable get() = MaterialTheme.colorScheme.onSurface
+private val CuitLabel @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
+private val CuitSubtitle @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
+private val CuitMuted @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+private val CuitDividerText @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.78f)
+private val CuitErrorBg @Composable get() = MaterialTheme.colorScheme.errorContainer
+private val CuitErrorBorder @Composable get() = MaterialTheme.colorScheme.error.copy(alpha = 0.35f)
+private val CuitErrorText @Composable get() = MaterialTheme.colorScheme.onErrorContainer
 
 private enum class AuthViewMode { SIGN_IN, SIGN_UP }
 
@@ -238,6 +239,7 @@ fun AuthScreen(
         label = "drift"
     )
 
+    val dotAccentColor = CuitPrimary
     Box(
         modifier = Modifier
             .fillMaxSize()
@@ -264,7 +266,7 @@ fun AuthScreen(
                 val offsetY = sin(driftPhase + idx * 0.9f) * 8f
                 val alpha = 0.10f + (idx % 3) * 0.04f
                 drawCircle(
-                    color = CuitPrimary.copy(alpha = alpha),
+                    color = dotAccentColor.copy(alpha = alpha),
                     radius = radius.dp.toPx(),
                     center = Offset(w * fx, h * fy + offsetY)
                 )
@@ -632,9 +634,9 @@ private fun CuitPrimaryButton(
         elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp),
         colors = ButtonDefaults.buttonColors(
             containerColor = CuitPrimary,
-            contentColor = Color.White,
+            contentColor = MaterialTheme.colorScheme.onPrimary,
             disabledContainerColor = CuitPrimary.copy(alpha = 0.5f),
-            disabledContentColor = Color.White.copy(alpha = 0.85f)
+            disabledContentColor = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.85f)
         ),
         modifier = Modifier
             .fillMaxWidth()
@@ -643,7 +645,7 @@ private fun CuitPrimaryButton(
     ) {
         if (loading) {
             CircularProgressIndicator(
-                color = Color.White,
+                color = MaterialTheme.colorScheme.onPrimary,
                 strokeWidth = 2.dp,
                 modifier = Modifier.size(18.dp)
             )

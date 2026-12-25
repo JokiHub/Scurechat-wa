@@ -230,8 +230,8 @@ fun ProfileAccountDialog(
 
     SettingsModalScaffold(
         icon = Icons.Outlined.PersonOutline,
-        iconTint = Color(0xFF00897B),
-        iconBg = Color(0xFFE0F2F1),
+        iconTint = MaterialTheme.colorScheme.primary,
+        iconBg = MaterialTheme.colorScheme.primaryContainer,
         title = "Profil & Akun",
         onDismiss = onDismiss,
         footer = {
@@ -441,7 +441,7 @@ fun NotificationSettingsDialog(
     SettingsModalScaffold(
         icon = Icons.Outlined.Notifications,
         iconTint = Color(0xFF2563EB),
-        iconBg = Color(0xFFE8F0FE),
+        iconBg = Color(0xFF2563EB).copy(alpha = 0.14f),
         title = "Notifikasi & Mode Senyap",
         onDismiss = onDismiss,
         footer = {
@@ -538,7 +538,7 @@ fun RbtSettingsDialog(
     SettingsModalScaffold(
         icon = Icons.Outlined.MusicNote,
         iconTint = Color(0xFFE11D48),
-        iconBg = Color(0xFFFCE7F3),
+        iconBg = Color(0xFFE11D48).copy(alpha = 0.14f),
         title = "Nada Dering Pribadi (RBT)",
         onDismiss = onDismiss
     ) {
@@ -640,8 +640,8 @@ fun ChatSettingsDialog(
 
     SettingsModalScaffold(
         icon = Icons.Outlined.ChatBubbleOutline,
-        iconTint = Color(0xFF16A34A),
-        iconBg = Color(0xFFDCFCE7),
+        iconTint = MaterialTheme.colorScheme.primary,
+        iconBg = MaterialTheme.colorScheme.primaryContainer,
         title = "Obrolan",
         onDismiss = onDismiss,
         footer = {
@@ -731,7 +731,7 @@ fun SecuritySettingsDialog(
     SettingsModalScaffold(
         icon = Icons.Outlined.Shield,
         iconTint = Color(0xFFD97706),
-        iconBg = Color(0xFFFEF3C7),
+        iconBg = Color(0xFFD97706).copy(alpha = 0.14f),
         title = "Keamanan & Akun Google",
         onDismiss = onDismiss
     ) {
@@ -760,13 +760,13 @@ fun SecuritySettingsDialog(
                     }
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = Color(0xFFDCFCE7)
+                        color = MaterialTheme.colorScheme.primaryContainer
                     ) {
                         Text(
                             text = activeStatusLabel,
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = Color(0xFF15803D),
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
                         )
                     }
@@ -804,13 +804,13 @@ fun SecuritySettingsDialog(
                     }
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = if (googleLinked) Color(0xFFDCFCE7) else MaterialTheme.colorScheme.surfaceVariant
+                        color = if (googleLinked) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
                     ) {
                         Text(
                             text = if (googleLinked) "Terhubung" else "Belum Terhubung",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = if (googleLinked) Color(0xFF15803D) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (googleLinked) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                         )
                     }
@@ -827,6 +827,8 @@ fun SecuritySettingsDialog(
                 if (googleLinked) {
                     OutlinedButton(
                         onClick = {
+                            val activeUid = SettingsPrefs.getActiveAccountUid(context)
+                            SettingsPrefs.unlinkGoogleEmailFromAccount(context, activeUid)
                             googleLinked = false
                             googleEmail = ""
                             onSave(settings.copy(googleLinked = false, googleAccountEmail = ""))
@@ -878,23 +880,19 @@ fun SecuritySettingsDialog(
                     }
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = if (bioEnabled) Color(0xFFDCFCE7) else MaterialTheme.colorScheme.surfaceVariant
+                        color = if (bioEnabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
                     ) {
                         Text(
                             text = if (bioEnabled) "Aktif" else "Nonaktif",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = if (bioEnabled) Color(0xFF15803D) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (bioEnabled) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                         )
                     }
                 }
                 Text(
-<<<<<<< HEAD
                     text = "Gunakan sensor sidik jari / biometrik perangkat hanya untuk konfirmasi kirim gift dan penarikan saldo. Dapat aktif bersamaan dengan PIN 6 digit.",
-=======
-                    text = "Gunakan sensor sidik jari / biometrik perangkat untuk membuka sesi login, mengirim gift, dan menarik saldo. Dapat aktif bersamaan dengan PIN 6 digit.",
->>>>>>> 3e7862e732fd9744034ea8b172b29d49e7de83bb
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -948,23 +946,19 @@ fun SecuritySettingsDialog(
                     }
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = if (pinEnabled) Color(0xFFDCFCE7) else MaterialTheme.colorScheme.surfaceVariant
+                        color = if (pinEnabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
                     ) {
                         Text(
                             text = if (pinEnabled) "Aktif" else "Nonaktif",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = if (pinEnabled) Color(0xFF15803D) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = if (pinEnabled) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                         )
                     }
                 }
                 Text(
-<<<<<<< HEAD
                     text = "Gunakan PIN 6 digit hanya untuk konfirmasi kirim gift dan penarikan saldo. Dapat aktif bersamaan dengan sidik jari.",
-=======
-                    text = "Gunakan PIN 6 digit untuk melindungi sesi login, kirim gift, dan penarikan saldo. Dapat aktif bersamaan dengan sidik jari.",
->>>>>>> 3e7862e732fd9744034ea8b172b29d49e7de83bb
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1041,6 +1035,16 @@ fun SecuritySettingsDialog(
                             Toast.makeText(context, "Masukkan alamat email Google yang valid", Toast.LENGTH_SHORT).show()
                             return@Button
                         }
+                        val activeUid = SettingsPrefs.getActiveAccountUid(context)
+                        val linked = SettingsPrefs.tryLinkGoogleEmail(context, trimmed, activeUid)
+                        if (!linked) {
+                            Toast.makeText(
+                                context,
+                                "Akun Google ini sudah terhubung ke akun lain. 1 akun Google hanya berlaku untuk 1 akun.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                            return@Button
+                        }
                         googleLinked = true
                         googleEmail = trimmed
                         onSave(settings.copy(googleLinked = true, googleAccountEmail = trimmed))
@@ -1075,7 +1079,7 @@ fun ThemeSettingsDialog(
     SettingsModalScaffold(
         icon = Icons.Outlined.Palette,
         iconTint = Color(0xFF9333EA),
-        iconBg = Color(0xFFF3E8FF),
+        iconBg = Color(0xFF9333EA).copy(alpha = 0.14f),
         title = "Tema & Tampilan Chat",
         onDismiss = onDismiss,
         footer = {
@@ -1303,7 +1307,7 @@ fun BackupSettingsDialog(
     SettingsModalScaffold(
         icon = Icons.Outlined.CloudUpload,
         iconTint = Color(0xFF0284C7),
-        iconBg = Color(0xFFE0F2FE),
+        iconBg = Color(0xFF0284C7).copy(alpha = 0.14f),
         title = "Cadangkan ke Google Drive",
         onDismiss = onDismiss
     ) {
@@ -1331,13 +1335,13 @@ fun BackupSettingsDialog(
                     )
                     Surface(
                         shape = RoundedCornerShape(50),
-                        color = if (settings.googleLinked) Color(0xFFDCFCE7) else Color(0xFFFEF3C7)
+                        color = if (settings.googleLinked) MaterialTheme.colorScheme.primaryContainer else Color(0xFFD97706).copy(alpha = 0.16f)
                     ) {
                         Text(
                             text = if (settings.googleLinked) "Terhubung" else "Belum Terhubung",
                             style = MaterialTheme.typography.labelSmall,
                             fontWeight = FontWeight.Bold,
-                            color = if (settings.googleLinked) Color(0xFF15803D) else Color(0xFFB45309),
+                            color = if (settings.googleLinked) MaterialTheme.colorScheme.onPrimaryContainer else Color(0xFFD97706),
                             modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                         )
                     }
@@ -1458,13 +1462,13 @@ fun BackupSettingsDialog(
                                 )
                                 Surface(
                                     shape = RoundedCornerShape(50),
-                                    color = if (isDrive) Color(0xFFE0F2FE) else MaterialTheme.colorScheme.surfaceVariant
+                                    color = if (isDrive) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant
                                 ) {
                                     Text(
                                         text = if (isDrive) "Drive" else "Lokal",
                                         style = MaterialTheme.typography.labelSmall,
                                         fontWeight = FontWeight.Bold,
-                                        color = if (isDrive) Color(0xFF0369A1) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        color = if (isDrive) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onSurfaceVariant,
                                         modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
                                     )
                                 }

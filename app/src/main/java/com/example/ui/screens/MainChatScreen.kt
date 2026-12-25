@@ -56,7 +56,12 @@ import com.example.data.CallEntity
 import com.example.data.ContactEntity
 import com.example.data.FirestoreDirectoryEntry
 import com.example.data.StatusEntity
+import com.example.utils.AdminRole
+import com.example.utils.AdminRoleManager
+import com.example.utils.AdminRoleState
 import com.example.utils.SearchUtils
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
 import kotlinx.coroutines.launch
 
 private data class BottomNavItem(
@@ -96,6 +101,19 @@ fun MainChatScreen(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+
+    val currentFirebaseUser = remember { Firebase.auth.currentUser }
+    var adminRoleState by remember(currentFirebaseUser?.uid) {
+        mutableStateOf(
+            AdminRoleState(role = AdminRoleManager.resolveRole(currentFirebaseUser, emptyList()))
+        )
+    }
+    DisposableEffect(currentFirebaseUser?.uid) {
+        val registration = AdminRoleManager.observeAdminRoles(context, currentFirebaseUser) { updated ->
+            adminRoleState = updated
+        }
+        onDispose { registration?.remove() }
+    }
 
     var selectedTab by remember { mutableStateOf(0) } // 0=Chat,1=Status,2=Panggilan,3=Grup,4=Pengaturan (via Menu)
     var showMenu by remember { mutableStateOf(false) }
@@ -221,14 +239,16 @@ fun MainChatScreen(
                         activeOverlayDialog = MenuOverlayDialog.SUPPORT
                     }
                 )
-                DrawerMenuRow(
-                    icon = Icons.Outlined.Shield,
-                    label = "Panel Admin",
-                    onClick = {
-                        scope.launch { drawerState.close() }
-                        activeOverlayDialog = MenuOverlayDialog.ADMIN_PANEL
-                    }
-                )
+                if (adminRoleState.canAccessAdminPanel) {
+                    DrawerMenuRow(
+                        icon = Icons.Outlined.Shield,
+                        label = if (adminRoleState.role == AdminRole.PRIMARY) "Panel Admin (Utama)" else "Panel Admin (Asisten)",
+                        onClick = {
+                            scope.launch { drawerState.close() }
+                            activeOverlayDialog = MenuOverlayDialog.ADMIN_PANEL
+                        }
+                    )
+                }
                 DrawerMenuRow(
                     icon = Icons.Outlined.Settings,
                     label = "Pengaturan",
@@ -252,7 +272,7 @@ fun MainChatScreen(
                 DrawerMenuRow(
                     icon = Icons.AutoMirrored.Outlined.Logout,
                     label = "Keluar",
-                    tint = Color(0xFFC24141),
+                    tint = MaterialTheme.colorScheme.error,
                     onClick = {
                         scope.launch { drawerState.close() }
                         Toast.makeText(context, "Berhasil keluar", Toast.LENGTH_SHORT).show()
@@ -674,6 +694,7 @@ fun MainChatScreen(
         MenuOverlayDialog.ADMIN_PANEL -> {
             AdminPanelDialog(
                 totalContacts = contacts.size,
+                adminRoleState = adminRoleState,
                 onDismiss = { activeOverlayDialog = null }
             )
         }

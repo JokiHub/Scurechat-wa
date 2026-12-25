@@ -208,7 +208,7 @@ fun CallsTab(
                             val timeStr = android.text.format.DateFormat.format("dd MMM, HH.mm", call.timestamp).toString()
                             val avatarColor = AvatarColors[abs(call.contactName.hashCode()) % AvatarColors.size]
                             val isMissed = call.callType.equals("missed", ignoreCase = true) || call.duration == "00:00"
-                            val statusColor = if (isMissed) Color(0xFFB91C1C) else MaterialTheme.colorScheme.primary
+                            val statusColor = if (isMissed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary
                             val typeLabel = if (call.isVideo) "Video" else "Suara"
                             val durationLabel = if (isMissed) "Tak terjawab" else call.duration
 
@@ -248,7 +248,7 @@ fun CallsTab(
                                             text = call.contactName,
                                             style = MaterialTheme.typography.bodyLarge,
                                             fontWeight = FontWeight.SemiBold,
-                                            color = if (isMissed) Color(0xFFB91C1C) else MaterialTheme.colorScheme.onSurface
+                                            color = if (isMissed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface
                                         )
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
@@ -263,7 +263,7 @@ fun CallsTab(
                                             Text(
                                                 text = "$typeLabel • $durationLabel • $timeStr",
                                                 style = MaterialTheme.typography.labelSmall,
-                                                color = if (isMissed) Color(0xFFB91C1C) else MaterialTheme.colorScheme.onSurfaceVariant
+                                                color = if (isMissed) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurfaceVariant
                                             )
                                         }
                                     }
