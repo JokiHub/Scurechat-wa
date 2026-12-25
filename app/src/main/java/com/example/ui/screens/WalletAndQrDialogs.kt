@@ -776,6 +776,7 @@ private fun WithdrawDialog(
     val context = LocalContext.current
     var selectedAccount by remember { mutableStateOf(accounts.firstOrNull()) }
     var amountInput by remember { mutableStateOf("") }
+    var showSecurityVerify by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -838,7 +839,7 @@ private fun WithdrawDialog(
                         modifier = Modifier.fillMaxWidth()
                     )
                     Text(
-                        "Penarikan akan masuk antrean verifikasi admin dengan status Menunggu.",
+                        "Penarikan memerlukan verifikasi PIN atau sidik jari sebelum masuk antrean admin.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -850,14 +851,15 @@ private fun WithdrawDialog(
                 enabled = accounts.isNotEmpty() && selectedAccount != null,
                 onClick = {
                     val amount = amountInput.toLongOrNull() ?: 0L
-                    val acc = selectedAccount ?: return@Button
-                    val err = CuitCuitFeatureStore.requestWithdraw(context, amount, acc)
-                    if (err != null) {
-                        Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
-                    } else {
-                        Toast.makeText(context, "Pengajuan penarikan masuk antrean verifikasi admin", Toast.LENGTH_SHORT).show()
-                        onRequested()
+                    if (amount < CuitCuitFeatureStore.MIN_WITHDRAW_RUPIAH) {
+                        Toast.makeText(context, "Minimum penarikan ${CuitCuitFeatureStore.formatRupiah(CuitCuitFeatureStore.MIN_WITHDRAW_RUPIAH)}", Toast.LENGTH_SHORT).show()
+                        return@Button
                     }
+                    if (amount + CuitCuitFeatureStore.WITHDRAW_ADMIN_FEE > rupiahBalance) {
+                        Toast.makeText(context, "Saldo tidak mencukupi termasuk biaya admin", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+                    showSecurityVerify = true
                 }
             ) {
                 Text("Ajukan Penarikan")
@@ -867,6 +869,28 @@ private fun WithdrawDialog(
             TextButton(onClick = onDismiss) { Text("Batal") }
         }
     )
+
+    if (showSecurityVerify) {
+        val amount = amountInput.toLongOrNull() ?: 0L
+        val acc = selectedAccount
+        SecurityVerifyDialog(
+            title = "Verifikasi Penarikan Saldo",
+            subtitle = "Konfirmasi penarikan ${CuitCuitFeatureStore.formatRupiah(amount)} dengan sidik jari atau PIN 6 digit.",
+            onVerified = {
+                showSecurityVerify = false
+                if (acc != null) {
+                    val err = CuitCuitFeatureStore.requestWithdraw(context, amount, acc)
+                    if (err != null) {
+                        Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(context, "Pengajuan penarikan masuk antrean verifikasi admin", Toast.LENGTH_SHORT).show()
+                        onRequested()
+                    }
+                }
+            },
+            onDismiss = { showSecurityVerify = false }
+        )
+    }
 }
 
 @Composable
@@ -1019,6 +1043,7 @@ fun SendGiftDialog(
     val gifts = listOf("Kopi" to 250, "Mawar" to 500, "Bintang" to 1000, "Mahkota" to 2500)
     var selectedGift by remember { mutableStateOf(gifts.first()) }
     var target by remember { mutableStateOf(recipientName) }
+    var showSecurityVerify by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1027,7 +1052,7 @@ fun SendGiftDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "Transaksi hadiah bersifat final dan langsung tercatat pada riwayat kedua pihak.",
+                    "Transaksi hadiah bersifat final dan memerlukan verifikasi sidik jari atau PIN 6 digit.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1079,18 +1104,7 @@ fun SendGiftDialog(
                         Toast.makeText(context, "Saldo koin tidak mencukupi", Toast.LENGTH_SHORT).show()
                         return@Button
                     }
-                    CuitCuitFeatureStore.recordTransaction(
-                        context = context,
-                        title = "Hadiah ${selectedGift.first} ke $target",
-                        amount = -selectedGift.second,
-                        bank = "Dompet",
-                        category = "Transfer / Gift",
-                        currency = "KOIN",
-                        status = "Berhasil"
-                    )
-                    Toast.makeText(context, "Hadiah ${selectedGift.first} terkirim!", Toast.LENGTH_SHORT).show()
-                    onSentDetails?.invoke(selectedGift.first, selectedGift.second)
-                    onSent()
+                    showSecurityVerify = true
                 }
             ) {
                 Text("Kirim")
@@ -1100,6 +1114,29 @@ fun SendGiftDialog(
             TextButton(onClick = onDismiss) { Text("Batal") }
         }
     )
+
+    if (showSecurityVerify) {
+        SecurityVerifyDialog(
+            title = "Verifikasi Kirim Gift",
+            subtitle = "Konfirmasi hadiah ${selectedGift.first} (${selectedGift.second} koin) ke $target dengan sidik jari atau PIN 6 digit.",
+            onVerified = {
+                showSecurityVerify = false
+                CuitCuitFeatureStore.recordTransaction(
+                    context = context,
+                    title = "Hadiah ${selectedGift.first} ke $target",
+                    amount = -selectedGift.second,
+                    bank = "Dompet",
+                    category = "Transfer / Gift",
+                    currency = "KOIN",
+                    status = "Berhasil"
+                )
+                Toast.makeText(context, "Hadiah ${selectedGift.first} terkirim!", Toast.LENGTH_SHORT).show()
+                onSentDetails?.invoke(selectedGift.first, selectedGift.second)
+                onSent()
+            },
+            onDismiss = { showSecurityVerify = false }
+        )
+    }
 }
 
 @Composable
@@ -1182,6 +1219,7 @@ fun QrScannerDialog(
     val context = LocalContext.current
     var codeInput by remember { mutableStateOf("") }
     var giftAmountInput by remember { mutableStateOf("250") }
+    var showQrSecurityVerify by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1245,17 +1283,7 @@ fun QrScannerDialog(
                         Toast.makeText(context, "Saldo koin tidak mencukupi untuk mengirim $amount koin", Toast.LENGTH_SHORT).show()
                         return@Button
                     }
-                    CuitCuitFeatureStore.recordTransaction(
-                        context = context,
-                        title = "QR Gift ke $target",
-                        amount = -amount,
-                        bank = "QR Gift",
-                        category = "Transfer / Gift",
-                        currency = "KOIN",
-                        status = "Berhasil"
-                    )
-                    Toast.makeText(context, "Berhasil mengirim $amount koin via QR Gift ke $target", Toast.LENGTH_SHORT).show()
-                    onDismiss()
+                    showQrSecurityVerify = true
                 }
             ) {
                 Text("Kirim Hadiah QR")
@@ -1265,6 +1293,30 @@ fun QrScannerDialog(
             TextButton(onClick = onDismiss) { Text("Tutup") }
         }
     )
+
+    if (showQrSecurityVerify) {
+        val target = codeInput.trim()
+        val amount = giftAmountInput.toIntOrNull() ?: 0
+        SecurityVerifyDialog(
+            title = "Verifikasi Hadiah QR",
+            subtitle = "Konfirmasi kirim $amount koin via QR Gift ke $target dengan sidik jari atau PIN 6 digit.",
+            onVerified = {
+                showQrSecurityVerify = false
+                CuitCuitFeatureStore.recordTransaction(
+                    context = context,
+                    title = "QR Gift ke $target",
+                    amount = -amount,
+                    bank = "QR Gift",
+                    category = "Transfer / Gift",
+                    currency = "KOIN",
+                    status = "Berhasil"
+                )
+                Toast.makeText(context, "Berhasil mengirim $amount koin via QR Gift ke $target", Toast.LENGTH_SHORT).show()
+                onDismiss()
+            },
+            onDismiss = { showQrSecurityVerify = false }
+        )
+    }
 }
 
 @Composable

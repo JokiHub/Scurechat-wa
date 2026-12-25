@@ -133,13 +133,11 @@ class MainActivity : ComponentActivity() {
                                 currentUser = Firebase.auth.currentUser
                                 val latest = SettingsPrefs.loadSettings(context)
                                 currentSettings = latest
-                                isUnlocked = !((latest.pinEnabled && latest.pinOnOpen) ||
-                                    (latest.biometricEnabled && latest.biometricOnOpen))
+                                isUnlocked = false
                             }
                         )
                     }
-                    !isUnlocked && ((currentSettings.pinEnabled && currentSettings.pinOnOpen) ||
-                        (currentSettings.biometricEnabled && currentSettings.biometricOnOpen)) -> {
+                    !isUnlocked -> {
                         AppLockScreen(
                             settings = currentSettings,
                             onUnlocked = { isUnlocked = true }

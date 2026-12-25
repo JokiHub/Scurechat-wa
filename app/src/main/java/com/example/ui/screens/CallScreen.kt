@@ -1,6 +1,11 @@
 package com.example.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.core.*
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -12,6 +17,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Call
 import androidx.compose.material.icons.filled.CallEnd
+import androidx.compose.material.icons.filled.Cameraswitch
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CloseFullscreen
 import androidx.compose.material.icons.filled.KeyboardArrowUp
@@ -22,6 +28,7 @@ import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.filled.VideocamOff
 import androidx.compose.material.icons.filled.VolumeUp
 import androidx.compose.material3.*
+import androidx.core.content.ContextCompat
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,6 +87,24 @@ fun CallScreen(
     var isSpeakerOn by remember { mutableStateOf(true) }
     var isMuted by remember { mutableStateOf(false) }
     var isVideoEnabled by remember { mutableStateOf(isVideoCall) }
+    var useFrontCamera by remember { mutableStateOf(true) }
+    var cameraError by remember { mutableStateOf<String?>(null) }
+    var hasCameraPermission by remember {
+        mutableStateOf(
+            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
+        )
+    }
+    val cameraPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        hasCameraPermission = granted
+        if (granted) cameraError = null
+    }
+    LaunchedEffect(isVideoEnabled) {
+        if (isVideoEnabled && !hasCameraPermission) {
+            cameraPermissionLauncher.launch(Manifest.permission.CAMERA)
+        }
+    }
     var elapsedSeconds by remember { mutableStateOf(0) }
     var isConnected by remember(signalStatus) { mutableStateOf(signalStatus == "accepted") }
     var swipeOffsetX by remember { mutableStateOf(0f) }
@@ -171,12 +196,34 @@ fun CallScreen(
             .fillMaxSize()
             .background(bgBrush)
     ) {
-        // Floating translucent glass bubbles background
-        FloatingGlassBubbles(
-            driftProgress = driftProgress,
-            bubbleAlpha = activeTheme.bubbleAlpha,
-            modifier = Modifier.fillMaxSize()
-        )
+        if (isVideoEnabled && hasCameraPermission && cameraError == null) {
+            LiveCameraPreview(
+                useFrontCamera = useFrontCamera,
+                modifier = Modifier.fillMaxSize(),
+                onCameraError = { err -> cameraError = err }
+            )
+            // Subtle gradient scrim so call identity & buttons stay crisp over live video
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.Black.copy(alpha = 0.52f),
+                                Color.Black.copy(alpha = 0.14f),
+                                Color.Black.copy(alpha = 0.62f)
+                            )
+                        )
+                    )
+            )
+        } else {
+            // Floating translucent glass bubbles background for voice calls / fallback
+            FloatingGlassBubbles(
+                driftProgress = driftProgress,
+                bubbleAlpha = activeTheme.bubbleAlpha,
+                modifier = Modifier.fillMaxSize()
+            )
+        }
 
         if (isIncomingRinging) {
             IncomingCallContent(
@@ -208,12 +255,25 @@ fun CallScreen(
                 contact = contact,
                 theme = activeTheme,
                 statusText = statusDisplayText,
+                isVideoPreviewLive = isVideoEnabled && hasCameraPermission && cameraError == null,
+                videoNotice = when {
+                    isVideoEnabled && !hasCameraPermission -> "Izinkan kamera untuk menampilkan gambar video"
+                    isVideoEnabled && cameraError != null -> cameraError
+                    isVideoEnabled && isRealRemote -> "Kamera Anda aktif • Video lawan butuh server WebRTC"
+                    else -> null
+                },
+                needsCameraPermissionButton = isVideoEnabled && !hasCameraPermission,
+                onRequestCameraPermission = { cameraPermissionLauncher.launch(Manifest.permission.CAMERA) },
                 pulseScale = pulseScale,
                 isSpeakerOn = isSpeakerOn,
                 isVideoEnabled = isVideoEnabled,
                 isMuted = isMuted,
                 onToggleSpeaker = { isSpeakerOn = !isSpeakerOn },
-                onToggleVideo = { isVideoEnabled = !isVideoEnabled },
+                onToggleVideo = {
+                    cameraError = null
+                    isVideoEnabled = !isVideoEnabled
+                },
+                onSwitchCamera = { useFrontCamera = !useFrontCamera },
                 onToggleMute = { isMuted = !isMuted },
                 onEndCall = { onEndCall(durationText) },
                 onMinimize = { onMinimize?.invoke() ?: onEndCall(durationText) },
@@ -304,12 +364,17 @@ private fun OutgoingActiveCallContent(
     contact: ContactEntity,
     theme: CallThemePreset,
     statusText: String,
+    isVideoPreviewLive: Boolean = false,
+    videoNotice: String? = null,
+    needsCameraPermissionButton: Boolean = false,
+    onRequestCameraPermission: () -> Unit = {},
     pulseScale: Float,
     isSpeakerOn: Boolean,
     isVideoEnabled: Boolean,
     isMuted: Boolean,
     onToggleSpeaker: () -> Unit,
     onToggleVideo: () -> Unit,
+    onSwitchCamera: () -> Unit = {},
     onToggleMute: () -> Unit,
     onEndCall: () -> Unit,
     onMinimize: () -> Unit,
@@ -324,7 +389,7 @@ private fun OutgoingActiveCallContent(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween
     ) {
-        // Top bar: Minimize & Palette theme picker
+        // Top bar: Minimize, Switch Camera (when video live), Palette theme picker
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
@@ -338,58 +403,101 @@ private fun OutgoingActiveCallContent(
                     modifier = Modifier.size(26.dp)
                 )
             }
-            IconButton(onClick = onOpenThemePicker) {
-                Icon(
-                    imageVector = Icons.Default.Palette,
-                    contentDescription = "Tema Panggilan",
-                    tint = Color.White,
-                    modifier = Modifier.size(26.dp)
-                )
-            }
-        }
-
-        // Center avatar & caller identity
-        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Box(contentAlignment = Alignment.Center) {
-                // Soft pulsing translucent halo ring
-                Box(
-                    modifier = Modifier
-                        .size((154 * pulseScale).dp)
-                        .clip(CircleShape)
-                        .background(Color.White.copy(alpha = 0.14f))
-                )
-                Box(
-                    modifier = Modifier
-                        .size(124.dp)
-                        .clip(CircleShape)
-                        .background(Color(theme.ringHex)),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = contactInitials(contact.name),
-                        color = Color.White,
-                        fontSize = 44.sp,
-                        fontWeight = FontWeight.Bold,
-                        fontStyle = FontStyle.Italic
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                if (isVideoPreviewLive) {
+                    IconButton(
+                        onClick = onSwitchCamera,
+                        modifier = Modifier.testTag("switch_camera_button")
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Cameraswitch,
+                            contentDescription = "Balik Kamera",
+                            tint = Color.White,
+                            modifier = Modifier.size(26.dp)
+                        )
+                    }
+                }
+                IconButton(onClick = onOpenThemePicker) {
+                    Icon(
+                        imageVector = Icons.Default.Palette,
+                        contentDescription = "Tema Panggilan",
+                        tint = Color.White,
+                        modifier = Modifier.size(26.dp)
                     )
                 }
             }
-            Spacer(modifier = Modifier.height(28.dp))
+        }
+
+        // Center identity (compact when live video is playing so the picture stays unobstructed)
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            if (!isVideoPreviewLive) {
+                Box(contentAlignment = Alignment.Center) {
+                    Box(
+                        modifier = Modifier
+                            .size((154 * pulseScale).dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.14f))
+                    )
+                    Box(
+                        modifier = Modifier
+                            .size(124.dp)
+                            .clip(CircleShape)
+                            .background(Color(theme.ringHex)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = contactInitials(contact.name),
+                            color = Color.White,
+                            fontSize = 44.sp,
+                            fontWeight = FontWeight.Bold,
+                            fontStyle = FontStyle.Italic
+                        )
+                    }
+                }
+                Spacer(modifier = Modifier.height(28.dp))
+            }
             Text(
                 text = contact.name,
                 color = Color.White,
-                fontSize = 30.sp,
+                fontSize = if (isVideoPreviewLive) 26.sp else 30.sp,
                 fontWeight = FontWeight.Bold,
                 fontStyle = FontStyle.Italic,
                 textAlign = TextAlign.Center
             )
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(8.dp))
             Text(
                 text = statusText,
                 color = Color.White.copy(alpha = 0.92f),
                 fontSize = 15.sp,
                 fontWeight = FontWeight.Medium
             )
+            if (!videoNotice.isNullOrBlank()) {
+                Spacer(modifier = Modifier.height(10.dp))
+                Surface(
+                    shape = RoundedCornerShape(999.dp),
+                    color = Color.Black.copy(alpha = 0.48f),
+                    border = BorderStroke(1.dp, Color.White.copy(alpha = 0.28f))
+                ) {
+                    Text(
+                        text = videoNotice,
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp)
+                    )
+                }
+            }
+            if (needsCameraPermissionButton) {
+                Spacer(modifier = Modifier.height(12.dp))
+                Button(
+                    onClick = onRequestCameraPermission,
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Icon(Icons.Default.Videocam, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text("Izinkan Kamera")
+                }
+            }
         }
 
         // Bottom 4-button action bar

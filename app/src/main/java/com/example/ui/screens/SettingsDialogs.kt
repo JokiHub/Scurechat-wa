@@ -893,7 +893,7 @@ fun SecuritySettingsDialog(
                     }
                 }
                 Text(
-                    text = "Gunakan sensor sidik jari / biometrik perangkat untuk membuka aplikasi CuitCuit. Mengaktifkan sidik jari akan menonaktifkan PIN secara otomatis.",
+                    text = "Gunakan sensor sidik jari / biometrik perangkat untuk membuka sesi login, mengirim gift, dan menarik saldo. Dapat aktif bersamaan dengan PIN 6 digit.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -902,7 +902,6 @@ fun SecuritySettingsDialog(
                 Button(
                     onClick = {
                         bioEnabled = !bioEnabled
-                        if (bioEnabled) pinEnabled = false
                         val updated = settings.copy(
                             biometricEnabled = bioEnabled,
                             biometricOnOpen = bioOnOpen,
@@ -962,7 +961,7 @@ fun SecuritySettingsDialog(
                     }
                 }
                 Text(
-                    text = "Gunakan PIN 6 digit untuk melindungi obrolan lokal Anda. Mengaktifkan PIN akan menonaktifkan sidik jari secara otomatis.",
+                    text = "Gunakan PIN 6 digit untuk melindungi sesi login, kirim gift, dan penarikan saldo. Dapat aktif bersamaan dengan sidik jari.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -986,9 +985,8 @@ fun SecuritySettingsDialog(
                             return@Button
                         }
                         pinEnabled = true
-                        bioEnabled = false
                         val updated = settings.copy(
-                            biometricEnabled = false,
+                            biometricEnabled = bioEnabled,
                             pinEnabled = true,
                             pinOnOpen = pinOnOpen,
                             pinOnCiphertext = pinOnCipher,
