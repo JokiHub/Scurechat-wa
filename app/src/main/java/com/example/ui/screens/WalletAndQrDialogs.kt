@@ -10,15 +10,10 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.AccountBalance
-import androidx.compose.material.icons.outlined.AccountBalanceWallet
-import androidx.compose.material.icons.outlined.CardGiftcard
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.QrCode2
-import androidx.compose.material.icons.outlined.QrCodeScanner
-import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -27,12 +22,15 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.ui.theme.AvatarColors
+import com.example.utils.CoinTransaction
 import com.example.utils.CuitCuitFeatureStore
 import com.example.utils.SettingsPrefs
 import kotlin.math.abs
@@ -44,10 +42,27 @@ fun WalletDialog(
     onOpenQrScanner: () -> Unit
 ) {
     val context = LocalContext.current
-    var balance by remember { mutableStateOf(CuitCuitFeatureStore.getCoinBalance(context)) }
-    var selectedBank by remember { mutableStateOf(CuitCuitFeatureStore.getSelectedBank(context)) }
+    var coinBalance by remember { mutableStateOf(CuitCuitFeatureStore.getCoinBalance(context)) }
+    var rupiahBalance by remember { mutableStateOf(CuitCuitFeatureStore.getRupiahBalance(context)) }
+    var commissionBalance by remember { mutableStateOf(CuitCuitFeatureStore.getCommissionBalance(context)) }
+    var savedAccounts by remember { mutableStateOf(CuitCuitFeatureStore.loadSavedAccounts(context)) }
     var transactions by remember { mutableStateOf(CuitCuitFeatureStore.loadTransactions(context)) }
+
+    var showCommissionDialog by remember { mutableStateOf(false) }
+    var showAccountsDialog by remember { mutableStateOf(false) }
+    var showDepositDisabledDialog by remember { mutableStateOf(false) }
+    var showConvertDialog by remember { mutableStateOf(false) }
+    var showWithdrawDialog by remember { mutableStateOf(false) }
     var showGiftDialog by remember { mutableStateOf(false) }
+    var showHistoryDialog by remember { mutableStateOf(false) }
+
+    fun refreshAll() {
+        coinBalance = CuitCuitFeatureStore.getCoinBalance(context)
+        rupiahBalance = CuitCuitFeatureStore.getRupiahBalance(context)
+        commissionBalance = CuitCuitFeatureStore.getCommissionBalance(context)
+        savedAccounts = CuitCuitFeatureStore.loadSavedAccounts(context)
+        transactions = CuitCuitFeatureStore.loadTransactions(context)
+    }
 
     Dialog(
         onDismissRequest = onDismiss,
@@ -57,10 +72,11 @@ fun WalletDialog(
             shape = RoundedCornerShape(22.dp),
             color = MaterialTheme.colorScheme.surface,
             modifier = Modifier
-                .fillMaxWidth(0.94f)
-                .heightIn(max = 680.dp)
+                .fillMaxWidth(0.95f)
+                .heightIn(max = 720.dp)
         ) {
             Column(modifier = Modifier.fillMaxWidth()) {
+                // Header
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -81,7 +97,10 @@ fun WalletDialog(
                         ) {
                             Icon(Icons.Outlined.AccountBalanceWallet, contentDescription = null, tint = Color(0xFFD97706))
                         }
-                        Text("Dompet, Koin & Hadiah", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                        Column {
+                            Text("Dompet & Komisi", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                            Text("Kelola saldo, rekening, konversi & hadiah", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
                     }
                     IconButton(onClick = onDismiss) {
                         Icon(Icons.Outlined.Close, contentDescription = "Tutup")
@@ -93,10 +112,10 @@ fun WalletDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .verticalScroll(rememberScrollState())
-                        .padding(18.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                        .padding(16.dp),
+                    verticalArrangement = Arrangement.spacedBy(14.dp)
                 ) {
-                    // Balance Card
+                    // Dual Balance Summary Card
                     Surface(
                         shape = RoundedCornerShape(16.dp),
                         color = MaterialTheme.colorScheme.primaryContainer,
@@ -104,139 +123,185 @@ fun WalletDialog(
                     ) {
                         Column(
                             modifier = Modifier.padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Text("Saldo Koin CuitCuit", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer)
-                            Text(
-                                text = "%,d Koin".format(balance).replace(",", "."),
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer
-                            )
-                            Text(
-                                text = "Bank utama: $selectedBank",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.85f)
-                            )
-                        }
-                    }
-
-                    // Quick Action Buttons
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = {
-                                balance = CuitCuitFeatureStore.recordTransaction(context, "Top-Up Koin ($selectedBank)", 5000, selectedBank)
-                                transactions = CuitCuitFeatureStore.loadTransactions(context)
-                                Toast.makeText(context, "+5.000 koin berhasil ditambahkan", Toast.LENGTH_SHORT).show()
-                            },
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text("Top-Up +5K", style = MaterialTheme.typography.labelMedium)
-                        }
-                        FilledTonalButton(
-                            onClick = { showGiftDialog = true },
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Outlined.CardGiftcard, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Hadiah", style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = onOpenQrCard,
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Outlined.QrCode2, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("QR Saya", style = MaterialTheme.typography.labelMedium)
-                        }
-                        OutlinedButton(
-                            onClick = onOpenQrScanner,
-                            shape = RoundedCornerShape(10.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, modifier = Modifier.size(16.dp))
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text("Pindai QR", style = MaterialTheme.typography.labelMedium)
-                        }
-                    }
-
-                    // Bank Selection
-                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Icon(Icons.Outlined.AccountBalance, contentDescription = null, modifier = Modifier.size(16.dp))
-                        Text("Dukungan Bank Transaksi", style = MaterialTheme.typography.labelLarge)
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        CuitCuitFeatureStore.supportedBanks.take(3).forEach { bank ->
-                            FilterChip(
-                                selected = selectedBank == bank,
-                                onClick = {
-                                    selectedBank = bank
-                                    CuitCuitFeatureStore.setSelectedBank(context, bank)
-                                },
-                                label = { Text(bank, style = MaterialTheme.typography.labelSmall) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        CuitCuitFeatureStore.supportedBanks.drop(3).forEach { bank ->
-                            FilterChip(
-                                selected = selectedBank == bank,
-                                onClick = {
-                                    selectedBank = bank
-                                    CuitCuitFeatureStore.setSelectedBank(context, bank)
-                                },
-                                label = { Text(bank, style = MaterialTheme.typography.labelSmall) },
-                                modifier = Modifier.weight(1f)
-                            )
-                        }
-                    }
-
-                    // Transaction History
-                    Text("Riwayat Transaksi Koin", style = MaterialTheme.typography.labelLarge)
-                    transactions.take(8).forEach { tx ->
-                        val isPositive = tx.amount >= 0
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
-                            modifier = Modifier.fillMaxWidth()
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
                         ) {
                             Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column {
+                                    Text("Saldo Utama (Rupiah)", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
+                                    Text(
+                                        text = CuitCuitFeatureStore.formatRupiah(rupiahBalance),
+                                        style = MaterialTheme.typography.titleLarge,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
+                                Column(horizontalAlignment = Alignment.End) {
+                                    Text("Saldo Koin", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.8f))
+                                    Text(
+                                        text = "${"%,d".format(coinBalance).replace(",", ".")} Koin",
+                                        style = MaterialTheme.typography.titleMedium,
+                                        fontWeight = FontWeight.Bold,
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
+                                }
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.16f))
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text(tx.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
-                                    Text("${tx.dateLabel} • ${tx.bank}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                }
                                 Text(
-                                    text = "${if (isPositive) "+" else ""}${tx.amount}",
-                                    style = MaterialTheme.typography.labelLarge,
-                                    fontWeight = FontWeight.Bold,
-                                    color = if (isPositive) Color(0xFF15803D) else MaterialTheme.colorScheme.error
+                                    text = "Komisi siap klaim: ${CuitCuitFeatureStore.formatRupiah(commissionBalance)}",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                                Text(
+                                    text = "Kurs 1 Koin = Rp${CuitCuitFeatureStore.COIN_TO_RUPIAH_RATE}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
                                 )
                             }
+                        }
+                    }
+
+                    // 8 Grouped Menu Items
+                    Surface(
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
+                        color = MaterialTheme.colorScheme.surface,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            // 1. Komisi
+                            WalletMenuRow(
+                                icon = Icons.Outlined.TrendingUp,
+                                iconBg = Color(0xFFDCFCE7),
+                                iconTint = Color(0xFF15803D),
+                                title = "1. Komisi",
+                                subtitle = "Saldo komisi: ${CuitCuitFeatureStore.formatRupiah(commissionBalance)} • Referral, promosi & bagi hasil",
+                                onClick = { showCommissionDialog = true }
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+                            // 2. Rekening Tersimpan (x/5)
+                            WalletMenuRow(
+                                icon = Icons.Outlined.AccountBalance,
+                                iconBg = Color(0xFFDBEAFE),
+                                iconTint = Color(0xFF1D4ED8),
+                                title = "2. Rekening Tersimpan (${savedAccounts.size}/${CuitCuitFeatureStore.MAX_SAVED_ACCOUNTS})",
+                                subtitle = if (savedAccounts.isEmpty()) "Belum ada rekening bank / e-wallet" else "${savedAccounts.first().bankName} • ${savedAccounts.first().accountNumber}",
+                                onClick = { showAccountsDialog = true }
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+                            // 3. Deposit Saldo (Sedang dinonaktifkan sementara)
+                            WalletMenuRow(
+                                icon = Icons.Outlined.AddCard,
+                                iconBg = Color(0xFFF3F4F6),
+                                iconTint = Color(0xFF6B7280),
+                                title = "3. Deposit Saldo",
+                                subtitle = "Sedang dinonaktifkan sementara oleh pengelola",
+                                badgeText = "Nonaktif",
+                                badgeBg = Color(0xFFFEE2E2),
+                                badgeTint = Color(0xFFB91C1C),
+                                onClick = { showDepositDisabledDialog = true }
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+                            // 4. Konversi Koin <-> Rupiah
+                            WalletMenuRow(
+                                icon = Icons.Outlined.SwapHoriz,
+                                iconBg = Color(0xFFEDE9FE),
+                                iconTint = Color(0xFF6D28D9),
+                                title = "4. Konversi Koin ↔ Rupiah",
+                                subtitle = "Tukar dua arah • Min. ${CuitCuitFeatureStore.MIN_CONVERT_COINS} Koin / Rp${CuitCuitFeatureStore.MIN_CONVERT_RUPIAH}",
+                                onClick = { showConvertDialog = true }
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+                            // 5. Penarikan Saldo
+                            WalletMenuRow(
+                                icon = Icons.Outlined.Payments,
+                                iconBg = Color(0xFFFEF3C7),
+                                iconTint = Color(0xFFD97706),
+                                title = "5. Penarikan Saldo",
+                                subtitle = "Min. ${CuitCuitFeatureStore.formatRupiah(CuitCuitFeatureStore.MIN_WITHDRAW_RUPIAH)} • Admin ${CuitCuitFeatureStore.formatRupiah(CuitCuitFeatureStore.WITHDRAW_ADMIN_FEE)}",
+                                onClick = { showWithdrawDialog = true }
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+                            // 6. Transfer / Gift
+                            WalletMenuRow(
+                                icon = Icons.Outlined.CardGiftcard,
+                                iconBg = Color(0xFFFCE7F3),
+                                iconTint = Color(0xFFBE185D),
+                                title = "6. Transfer / Gift",
+                                subtitle = "Kirim koin & hadiah ke pengguna atau grup/komunitas",
+                                onClick = { showGiftDialog = true }
+                            )
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+                            // 7. QR Gift
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(38.dp)
+                                            .clip(RoundedCornerShape(10.dp))
+                                            .background(Color(0xFFE0F2FE)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(Icons.Outlined.QrCode2, contentDescription = null, tint = Color(0xFF0284C7), modifier = Modifier.size(20.dp))
+                                    }
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text("7. QR Gift", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                        Text("Kartu QR pribadi & pemindai QR hadiah cepat", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                    }
+                                }
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    OutlinedButton(
+                                        onClick = onOpenQrCard,
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(Icons.Outlined.QrCode2, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("QR Saya", style = MaterialTheme.typography.labelMedium)
+                                    }
+                                    Button(
+                                        onClick = onOpenQrScanner,
+                                        shape = RoundedCornerShape(10.dp),
+                                        modifier = Modifier.weight(1f)
+                                    ) {
+                                        Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, modifier = Modifier.size(16.dp))
+                                        Spacer(modifier = Modifier.width(6.dp))
+                                        Text("Pindai QR", style = MaterialTheme.typography.labelMedium)
+                                    }
+                                }
+                            }
+                            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
+
+                            // 8. Riwayat Transaksi
+                            WalletMenuRow(
+                                icon = Icons.Outlined.ReceiptLong,
+                                iconBg = Color(0xFFE0E7FF),
+                                iconTint = Color(0xFF4338CA),
+                                title = "8. Riwayat Transaksi",
+                                subtitle = "${transactions.size} catatan arus keluar-masuk dompet",
+                                onClick = { showHistoryDialog = true }
+                            )
                         }
                     }
                 }
@@ -244,16 +309,698 @@ fun WalletDialog(
         }
     }
 
+    if (showCommissionDialog) {
+        CommissionDialog(
+            commissionBalance = commissionBalance,
+            onDismiss = { showCommissionDialog = false },
+            onClaimed = {
+                refreshAll()
+                showCommissionDialog = false
+            }
+        )
+    }
+
+    if (showAccountsDialog) {
+        SavedAccountsDialog(
+            accounts = savedAccounts,
+            onDismiss = { showAccountsDialog = false },
+            onChanged = { refreshAll() }
+        )
+    }
+
+    if (showDepositDisabledDialog) {
+        AlertDialog(
+            onDismissRequest = { showDepositDisabledDialog = false },
+            icon = { Icon(Icons.Outlined.Info, contentDescription = null, tint = Color(0xFFB91C1C)) },
+            title = { Text("Deposit Saldo Dinonaktifkan") },
+            text = {
+                Text(
+                    "Layanan pengisian ulang (top-up) saldo Rupiah sedang dinonaktifkan sementara oleh pengelola. Pengguna belum dapat melakukan penambahan saldo baru hingga layanan dibuka kembali.",
+                    style = MaterialTheme.typography.bodySmall
+                )
+            },
+            confirmButton = {
+                Button(onClick = { showDepositDisabledDialog = false }) {
+                    Text("Mengerti")
+                }
+            }
+        )
+    }
+
+    if (showConvertDialog) {
+        ConvertCoinRupiahDialog(
+            coinBalance = coinBalance,
+            rupiahBalance = rupiahBalance,
+            onDismiss = { showConvertDialog = false },
+            onConverted = {
+                refreshAll()
+                showConvertDialog = false
+            }
+        )
+    }
+
+    if (showWithdrawDialog) {
+        WithdrawDialog(
+            rupiahBalance = rupiahBalance,
+            accounts = savedAccounts,
+            onDismiss = { showWithdrawDialog = false },
+            onManageAccounts = {
+                showWithdrawDialog = false
+                showAccountsDialog = true
+            },
+            onRequested = {
+                refreshAll()
+                showWithdrawDialog = false
+            }
+        )
+    }
+
     if (showGiftDialog) {
         SendGiftDialog(
-            recipientName = "Kontak / Grup Pilihan",
+            recipientName = "Pengguna / Grup Pilihan",
             onDismiss = { showGiftDialog = false },
             onSent = {
-                balance = CuitCuitFeatureStore.getCoinBalance(context)
-                transactions = CuitCuitFeatureStore.loadTransactions(context)
+                refreshAll()
                 showGiftDialog = false
             }
         )
+    }
+
+    if (showHistoryDialog) {
+        TransactionHistoryDialog(
+            transactions = transactions,
+            onDismiss = { showHistoryDialog = false }
+        )
+    }
+}
+
+@Composable
+private fun WalletMenuRow(
+    icon: ImageVector,
+    iconBg: Color,
+    iconTint: Color,
+    title: String,
+    subtitle: String,
+    badgeText: String? = null,
+    badgeBg: Color = Color(0xFFE0F2FE),
+    badgeTint: Color = Color(0xFF0369A1),
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .size(38.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(iconBg),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
+        }
+        Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                if (badgeText != null) {
+                    Surface(shape = RoundedCornerShape(999.dp), color = badgeBg) {
+                        Text(
+                            text = badgeText,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = badgeTint,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+            }
+            Text(subtitle, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        }
+        Icon(Icons.Outlined.ChevronRight, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+}
+
+@Composable
+private fun CommissionDialog(
+    commissionBalance: Long,
+    onDismiss: () -> Unit,
+    onClaimed: () -> Unit
+) {
+    val context = LocalContext.current
+    val commissions = remember(commissionBalance) { CuitCuitFeatureStore.loadCommissions(context) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Outlined.TrendingUp, contentDescription = null, tint = Color(0xFF15803D)) },
+        title = { Text("Pendapatan Komisi") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Surface(
+                    shape = RoundedCornerShape(12.dp),
+                    color = Color(0xFFDCFCE7),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(modifier = Modifier.padding(12.dp)) {
+                        Text("Komisi Siap Diklaim", style = MaterialTheme.typography.labelSmall, color = Color(0xFF166534))
+                        Text(
+                            CuitCuitFeatureStore.formatRupiah(commissionBalance),
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Color(0xFF14532D)
+                        )
+                    }
+                }
+                Text(
+                    "Komisi tercatat otomatis dari referral, promosi, atau bagi hasil hadiah setelah aktivitas terverifikasi.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (commissions.isEmpty()) {
+                    Text(
+                        "Belum ada riwayat komisi yang tercatat.",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    commissions.take(5).forEach { c ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column {
+                                Text(c.source, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                Text(c.dateLabel, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                            Text(
+                                text = CuitCuitFeatureStore.formatRupiah(c.amountRupiah),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (c.claimed) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFF15803D),
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = commissionBalance > 0L,
+                onClick = {
+                    val claimed = CuitCuitFeatureStore.claimCommissionToRupiah(context)
+                    Toast.makeText(context, "${CuitCuitFeatureStore.formatRupiah(claimed)} dipindahkan ke Saldo Utama", Toast.LENGTH_SHORT).show()
+                    onClaimed()
+                }
+            ) {
+                Text("Klaim ke Saldo")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Tutup") }
+        }
+    )
+}
+
+@Composable
+private fun SavedAccountsDialog(
+    accounts: List<com.example.utils.SavedBankAccount>,
+    onDismiss: () -> Unit,
+    onChanged: () -> Unit
+) {
+    val context = LocalContext.current
+    var showAddForm by remember { mutableStateOf(false) }
+    var selectedBank by remember { mutableStateOf(CuitCuitFeatureStore.supportedBanks.first()) }
+    var accountNumber by remember { mutableStateOf("") }
+    var holderName by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Outlined.AccountBalance, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
+        title = { Text("Rekening Tersimpan (${accounts.size}/${CuitCuitFeatureStore.MAX_SAVED_ACCOUNTS})") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(
+                    "Maksimal 5 rekening bank atau dompet digital per akun. Pastikan nama pemilik sesuai identitas untuk kelancaran verifikasi penarikan.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                if (accounts.isEmpty()) {
+                    Text(
+                        "Belum ada rekening yang tersimpan.",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                } else {
+                    accounts.forEach { acc ->
+                        Surface(
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text("${acc.bankName} • ${acc.accountNumber}", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                    Text(acc.holderName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                }
+                                IconButton(
+                                    onClick = {
+                                        CuitCuitFeatureStore.deleteSavedAccount(context, acc.id)
+                                        onChanged()
+                                    }
+                                ) {
+                                    Icon(Icons.Outlined.Delete, contentDescription = "Hapus", tint = MaterialTheme.colorScheme.error, modifier = Modifier.size(18.dp))
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (accounts.size < CuitCuitFeatureStore.MAX_SAVED_ACCOUNTS) {
+                    if (!showAddForm) {
+                        OutlinedButton(
+                            onClick = { showAddForm = true },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Tambah Rekening / E-Wallet")
+                        }
+                    } else {
+                        HorizontalDivider()
+                        Text("Pilih Bank / E-Wallet", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                        CuitCuitFeatureStore.supportedBanks.chunked(3).forEach { row ->
+                            Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                                row.forEach { bank ->
+                                    FilterChip(
+                                        selected = selectedBank == bank,
+                                        onClick = { selectedBank = bank },
+                                        label = { Text(bank, style = MaterialTheme.typography.labelSmall) },
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
+                        }
+                        OutlinedTextField(
+                            value = accountNumber,
+                            onValueChange = { accountNumber = it },
+                            label = { Text("Nomor Rekening / No. E-Wallet") },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        OutlinedTextField(
+                            value = holderName,
+                            onValueChange = { holderName = it },
+                            label = { Text("Nama Pemilik Rekening") },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                        Button(
+                            onClick = {
+                                if (accountNumber.trim().length < 6 || holderName.trim().length < 2) {
+                                    Toast.makeText(context, "Lengkapi nomor rekening & nama pemilik", Toast.LENGTH_SHORT).show()
+                                    return@Button
+                                }
+                                val ok = CuitCuitFeatureStore.addSavedAccount(context, selectedBank, accountNumber, holderName)
+                                if (ok) {
+                                    accountNumber = ""
+                                    holderName = ""
+                                    showAddForm = false
+                                    onChanged()
+                                    Toast.makeText(context, "Rekening berhasil ditambahkan", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    Toast.makeText(context, "Batas maksimal 5 rekening tercapai", Toast.LENGTH_SHORT).show()
+                                }
+                            },
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text("Simpan Rekening")
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            Button(onClick = onDismiss) { Text("Selesai") }
+        }
+    )
+}
+
+@Composable
+private fun ConvertCoinRupiahDialog(
+    coinBalance: Int,
+    rupiahBalance: Long,
+    onDismiss: () -> Unit,
+    onConverted: () -> Unit
+) {
+    val context = LocalContext.current
+    var coinToRupiah by remember { mutableStateOf(true) }
+    var amountInput by remember { mutableStateOf("") }
+
+    val parsedAmount = amountInput.filter { it.isDigit() }.toLongOrNull() ?: 0L
+    val estimatedResult = if (coinToRupiah) {
+        CuitCuitFeatureStore.formatRupiah(parsedAmount * CuitCuitFeatureStore.COIN_TO_RUPIAH_RATE)
+    } else {
+        "${parsedAmount / CuitCuitFeatureStore.COIN_TO_RUPIAH_RATE} Koin"
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Outlined.SwapHoriz, contentDescription = null, tint = Color(0xFF6D28D9)) },
+        title = { Text("Konversi Koin ↔ Rupiah") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    FilterChip(
+                        selected = coinToRupiah,
+                        onClick = {
+                            coinToRupiah = true
+                            amountInput = ""
+                        },
+                        label = { Text("Koin → Rp") },
+                        modifier = Modifier.weight(1f)
+                    )
+                    FilterChip(
+                        selected = !coinToRupiah,
+                        onClick = {
+                            coinToRupiah = false
+                            amountInput = ""
+                        },
+                        label = { Text("Rp → Koin") },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+                Text(
+                    text = if (coinToRupiah) {
+                        "Saldo Koin: $coinBalance • Kurs: 1 Koin = Rp${CuitCuitFeatureStore.COIN_TO_RUPIAH_RATE} (Min. ${CuitCuitFeatureStore.MIN_CONVERT_COINS} Koin)"
+                    } else {
+                        "Saldo Rupiah: ${CuitCuitFeatureStore.formatRupiah(rupiahBalance)} • Kurs: Rp${CuitCuitFeatureStore.COIN_TO_RUPIAH_RATE} = 1 Koin (Min. Rp${CuitCuitFeatureStore.MIN_CONVERT_RUPIAH})"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                OutlinedTextField(
+                    value = amountInput,
+                    onValueChange = { amountInput = it.filter { ch -> ch.isDigit() } },
+                    label = { Text(if (coinToRupiah) "Jumlah Koin" else "Jumlah Rupiah") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                    singleLine = true,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Surface(
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Estimasi diterima: $estimatedResult",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(10.dp)
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    val err = if (coinToRupiah) {
+                        CuitCuitFeatureStore.convertCoinsToRupiah(context, parsedAmount.toInt())
+                    } else {
+                        CuitCuitFeatureStore.convertRupiahToCoins(context, parsedAmount)
+                    }
+                    if (err != null) {
+                        Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(context, "Konversi berhasil dicatat", Toast.LENGTH_SHORT).show()
+                        onConverted()
+                    }
+                }
+            ) {
+                Text("Konversi")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Batal") }
+        }
+    )
+}
+
+@Composable
+private fun WithdrawDialog(
+    rupiahBalance: Long,
+    accounts: List<com.example.utils.SavedBankAccount>,
+    onDismiss: () -> Unit,
+    onManageAccounts: () -> Unit,
+    onRequested: () -> Unit
+) {
+    val context = LocalContext.current
+    var selectedAccount by remember { mutableStateOf(accounts.firstOrNull()) }
+    var amountInput by remember { mutableStateOf("") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = { Icon(Icons.Outlined.Payments, contentDescription = null, tint = Color(0xFFD97706)) },
+        title = { Text("Penarikan Saldo") },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "Saldo tersedia: ${CuitCuitFeatureStore.formatRupiah(rupiahBalance)}\nMinimum penarikan: ${CuitCuitFeatureStore.formatRupiah(CuitCuitFeatureStore.MIN_WITHDRAW_RUPIAH)} • Biaya admin: ${CuitCuitFeatureStore.formatRupiah(CuitCuitFeatureStore.WITHDRAW_ADMIN_FEE)}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+
+                if (accounts.isEmpty()) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = Color(0xFFFEF2F2),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                            Text(
+                                "Tambahkan minimal 1 rekening bank / e-wallet terlebih dahulu sebelum mengajukan penarikan.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color(0xFFB91C1C)
+                            )
+                            TextButton(onClick = onManageAccounts) {
+                                Text("Buka Rekening Tersimpan")
+                            }
+                        }
+                    }
+                } else {
+                    Text("Rekening Tujuan:", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
+                    accounts.forEach { acc ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { selectedAccount = acc }
+                                .padding(vertical = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = selectedAccount?.id == acc.id,
+                                onClick = { selectedAccount = acc }
+                            )
+                            Column {
+                                Text("${acc.bankName} • ${acc.accountNumber}", style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+                                Text(acc.holderName, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+
+                    OutlinedTextField(
+                        value = amountInput,
+                        onValueChange = { amountInput = it.filter { ch -> ch.isDigit() } },
+                        label = { Text("Nominal Penarikan (Rupiah)") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Text(
+                        "Penarikan akan masuk antrean verifikasi admin dengan status Menunggu.",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                enabled = accounts.isNotEmpty() && selectedAccount != null,
+                onClick = {
+                    val amount = amountInput.toLongOrNull() ?: 0L
+                    val acc = selectedAccount ?: return@Button
+                    val err = CuitCuitFeatureStore.requestWithdraw(context, amount, acc)
+                    if (err != null) {
+                        Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(context, "Pengajuan penarikan masuk antrean verifikasi admin", Toast.LENGTH_SHORT).show()
+                        onRequested()
+                    }
+                }
+            ) {
+                Text("Ajukan Penarikan")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Batal") }
+        }
+    )
+}
+
+@Composable
+private fun TransactionHistoryDialog(
+    transactions: List<CoinTransaction>,
+    onDismiss: () -> Unit
+) {
+    val filters = listOf("Semua", "Komisi", "Konversi", "Penarikan", "Transfer / Gift")
+    var activeFilter by remember { mutableStateOf("Semua") }
+    val filtered = remember(transactions, activeFilter) {
+        if (activeFilter == "Semua") transactions else transactions.filter { it.category == activeFilter }
+    }
+
+    Dialog(
+        onDismissRequest = onDismiss,
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier
+                .fillMaxWidth(0.94f)
+                .heightIn(max = 640.dp)
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 12.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Riwayat Transaksi Dompet", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
+                    IconButton(onClick = onDismiss) {
+                        Icon(Icons.Outlined.Close, contentDescription = "Tutup")
+                    }
+                }
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        filters.take(3).forEach { f ->
+                            FilterChip(
+                                selected = activeFilter == f,
+                                onClick = { activeFilter = f },
+                                label = { Text(f, style = MaterialTheme.typography.labelSmall) }
+                            )
+                        }
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        filters.drop(3).forEach { f ->
+                            FilterChip(
+                                selected = activeFilter == f,
+                                onClick = { activeFilter = f },
+                                label = { Text(f, style = MaterialTheme.typography.labelSmall) }
+                            )
+                        }
+                    }
+
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        if (filtered.isEmpty()) {
+                            Text(
+                                "Belum ada transaksi untuk kategori ini.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(vertical = 20.dp)
+                            )
+                        } else {
+                            filtered.forEach { tx ->
+                                val isPositive = tx.amount >= 0
+                                val statusColor = when (tx.status) {
+                                    "Menunggu" -> Color(0xFFD97706)
+                                    "Gagal" -> MaterialTheme.colorScheme.error
+                                    else -> Color(0xFF15803D)
+                                }
+                                val formattedAmount = if (tx.currency == "RP") {
+                                    "${if (isPositive) "+" else ""}${CuitCuitFeatureStore.formatRupiah(tx.amount.toLong())}"
+                                } else {
+                                    "${if (isPositive) "+" else ""}${tx.amount} Koin"
+                                }
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(tx.title, style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.SemiBold)
+                                            Text(
+                                                "${tx.category} • ${tx.dateLabel} • ${tx.bank}",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
+                                        }
+                                        Column(horizontalAlignment = Alignment.End) {
+                                            Text(
+                                                text = formattedAmount,
+                                                style = MaterialTheme.typography.labelLarge,
+                                                fontWeight = FontWeight.Bold,
+                                                color = if (isPositive) Color(0xFF15803D) else MaterialTheme.colorScheme.error
+                                            )
+                                            Text(
+                                                text = tx.status,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = statusColor,
+                                                fontWeight = FontWeight.SemiBold
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
     }
 }
 
@@ -274,6 +1021,11 @@ fun SendGiftDialog(
         title = { Text("Kirim Hadiah Koin") },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                Text(
+                    "Transaksi hadiah bersifat final dan langsung tercatat pada riwayat kedua pihak.",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 OutlinedTextField(
                     value = target,
                     onValueChange = { target = it },
@@ -323,10 +1075,13 @@ fun SendGiftDialog(
                         return@Button
                     }
                     CuitCuitFeatureStore.recordTransaction(
-                        context,
-                        "Hadiah ${selectedGift.first} ke $target",
-                        -selectedGift.second,
-                        "Dompet"
+                        context = context,
+                        title = "Hadiah ${selectedGift.first} ke $target",
+                        amount = -selectedGift.second,
+                        bank = "Dompet",
+                        category = "Transfer / Gift",
+                        currency = "KOIN",
+                        status = "Berhasil"
                     )
                     Toast.makeText(context, "Hadiah ${selectedGift.first} terkirim!", Toast.LENGTH_SHORT).show()
                     onSent()
@@ -420,11 +1175,12 @@ fun QrScannerDialog(
 ) {
     val context = LocalContext.current
     var codeInput by remember { mutableStateOf("") }
+    var giftAmountInput by remember { mutableStateOf("250") }
 
     AlertDialog(
         onDismissRequest = onDismiss,
         icon = { Icon(Icons.Outlined.QrCodeScanner, contentDescription = null, tint = MaterialTheme.colorScheme.primary) },
-        title = { Text("Pemindai Kode QR") },
+        title = { Text("Pemindai QR Gift") },
         text = {
             Column(
                 modifier = Modifier.fillMaxWidth(),
@@ -434,13 +1190,13 @@ fun QrScannerDialog(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(120.dp)
+                        .height(110.dp)
                         .clip(RoundedCornerShape(14.dp))
                         .background(Color(0xFF0B141A)),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        "Arahkan kamera ke Kode QR Hadiah\n(atau masukkan kode manual di bawah)",
+                        "Arahkan kamera ke Kode QR Hadiah\n(atau masukkan kode/username penerima di bawah)",
                         style = MaterialTheme.typography.bodySmall,
                         color = Color.White
                     )
@@ -448,8 +1204,17 @@ fun QrScannerDialog(
                 OutlinedTextField(
                     value = codeInput,
                     onValueChange = { codeInput = it },
-                    label = { Text("Kode QR / @username") },
+                    label = { Text("Kode QR / @username Penerima") },
                     placeholder = { Text("cuitcuit.app/gift/...") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(10.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                OutlinedTextField(
+                    value = giftAmountInput,
+                    onValueChange = { giftAmountInput = it.filter { ch -> ch.isDigit() } },
+                    label = { Text("Jumlah Koin Hadiah") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                     singleLine = true,
                     shape = RoundedCornerShape(10.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -459,13 +1224,35 @@ fun QrScannerDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val target = codeInput.trim().ifEmpty { "pengguna-demo" }
-                    CuitCuitFeatureStore.recordTransaction(context, "Klaim QR ($target)", 500, "QR")
-                    Toast.makeText(context, "QR dipindai: +500 koin bonus dari $target", Toast.LENGTH_SHORT).show()
+                    val target = codeInput.trim()
+                    val amount = giftAmountInput.toIntOrNull() ?: 0
+                    if (target.isBlank()) {
+                        Toast.makeText(context, "Masukkan kode QR atau username penerima", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+                    if (amount <= 0) {
+                        Toast.makeText(context, "Masukkan jumlah koin yang valid", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+                    val balance = CuitCuitFeatureStore.getCoinBalance(context)
+                    if (balance < amount) {
+                        Toast.makeText(context, "Saldo koin tidak mencukupi untuk mengirim $amount koin", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+                    CuitCuitFeatureStore.recordTransaction(
+                        context = context,
+                        title = "QR Gift ke $target",
+                        amount = -amount,
+                        bank = "QR Gift",
+                        category = "Transfer / Gift",
+                        currency = "KOIN",
+                        status = "Berhasil"
+                    )
+                    Toast.makeText(context, "Berhasil mengirim $amount koin via QR Gift ke $target", Toast.LENGTH_SHORT).show()
                     onDismiss()
                 }
             ) {
-                Text("Proses QR")
+                Text("Kirim Hadiah QR")
             }
         },
         dismissButton = {
