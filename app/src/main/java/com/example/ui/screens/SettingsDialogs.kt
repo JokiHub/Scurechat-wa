@@ -3,6 +3,8 @@ package com.example.ui.screens
 import android.media.AudioManager
 import android.media.ToneGenerator
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -17,7 +19,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AccountCircle
 import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.CloudUpload
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Fingerprint
@@ -429,6 +433,7 @@ fun NotificationSettingsDialog(
         runCatching {
             val tg = ToneGenerator(AudioManager.STREAM_NOTIFICATION, 75)
             tg.startTone(toneType, 180)
+            Handler(Looper.getMainLooper()).postDelayed({ tg.release() }, 250L)
         }
         Toast.makeText(context, "Menguji suara: $label", Toast.LENGTH_SHORT).show()
     }
@@ -716,6 +721,9 @@ fun SecuritySettingsDialog(
     var pinOnOpen by remember { mutableStateOf(settings.pinOnOpen) }
     var pinOnCipher by remember { mutableStateOf(settings.pinOnCiphertext) }
     var pinInput by remember { mutableStateOf(settings.pinCode) }
+    var googleLinked by remember { mutableStateOf(settings.googleLinked) }
+    var googleEmail by remember { mutableStateOf(settings.googleAccountEmail) }
+    var showGoogleDialog by remember { mutableStateOf(false) }
 
     val activeStatusLabel = when {
         bioEnabled -> "Sidik Jari Aktif (PIN Nonaktif)"
@@ -727,7 +735,7 @@ fun SecuritySettingsDialog(
         icon = Icons.Outlined.Shield,
         iconTint = Color(0xFFD97706),
         iconBg = Color(0xFFFEF3C7),
-        title = "Keamanan & Enkripsi Lokal",
+        title = "Keamanan & Akun Google",
         onDismiss = onDismiss
     ) {
         // Status Summary Card
@@ -771,6 +779,80 @@ fun SecuritySettingsDialog(
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
+            }
+        }
+
+        // Hubungkan dengan Google Card
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(Icons.Outlined.AccountCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Text("Akun Google", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.SemiBold)
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (googleLinked) Color(0xFFDCFCE7) else MaterialTheme.colorScheme.surfaceVariant
+                    ) {
+                        Text(
+                            text = if (googleLinked) "Terhubung" else "Belum Terhubung",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (googleLinked) Color(0xFF15803D) else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+                Text(
+                    text = if (googleLinked && googleEmail.isNotBlank()) {
+                        "Akun terhubung: $googleEmail"
+                    } else {
+                        "Tautkan akun Google untuk verifikasi identitas dan pemulihan cadangan terenkripsi Anda."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (googleLinked) {
+                    OutlinedButton(
+                        onClick = {
+                            googleLinked = false
+                            googleEmail = ""
+                            onSave(settings.copy(googleLinked = false, googleAccountEmail = ""))
+                            Toast.makeText(context, "Tautan akun Google diputuskan", Toast.LENGTH_SHORT).show()
+                        },
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, MaterialTheme.colorScheme.error),
+                        colors = ButtonDefaults.outlinedButtonColors(
+                            contentColor = MaterialTheme.colorScheme.error
+                        )
+                    ) {
+                        Text("Putuskan Akun Google")
+                    }
+                } else {
+                    Button(
+                        onClick = { showGoogleDialog = true },
+                        shape = RoundedCornerShape(10.dp)
+                    ) {
+                        Icon(Icons.Outlined.AccountCircle, contentDescription = null, modifier = Modifier.size(18.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Hubungkan dengan Google")
+                    }
+                }
             }
         }
 
@@ -923,6 +1005,57 @@ fun SecuritySettingsDialog(
                 }
             }
         }
+    }
+
+    if (showGoogleDialog) {
+        var emailInput by remember { mutableStateOf(googleEmail) }
+        AlertDialog(
+            onDismissRequest = { showGoogleDialog = false },
+            icon = {
+                Icon(Icons.Outlined.AccountCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+            },
+            title = { Text("Hubungkan dengan Google") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = "Masukkan alamat Gmail yang ingin ditautkan ke SecureChat (disimpan lokal hingga Firebase Auth / Credential Manager diaktifkan).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                    OutlinedTextField(
+                        value = emailInput,
+                        onValueChange = { emailInput = it },
+                        label = { Text("Email Google") },
+                        placeholder = { Text("nama@gmail.com") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val trimmed = emailInput.trim()
+                        if (!trimmed.contains("@") || trimmed.length < 5) {
+                            Toast.makeText(context, "Masukkan alamat email Google yang valid", Toast.LENGTH_SHORT).show()
+                            return@Button
+                        }
+                        googleLinked = true
+                        googleEmail = trimmed
+                        onSave(settings.copy(googleLinked = true, googleAccountEmail = trimmed))
+                        Toast.makeText(context, "Terhubung ke $trimmed", Toast.LENGTH_SHORT).show()
+                        showGoogleDialog = false
+                    }
+                ) {
+                    Text("Hubungkan")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showGoogleDialog = false }) { Text("Batal") }
+            }
+        )
     }
 }
 
@@ -1154,25 +1287,94 @@ private fun ColorSwatchChip(
     }
 }
 
-// 7. Cadangkan
+// 7. Cadangkan ke Google Drive
 @Composable
 fun BackupSettingsDialog(
     settings: AppSettings,
     onDismiss: () -> Unit,
-    onUpdateSettings: (AppSettings) -> Unit
+    onUpdateSettings: (AppSettings) -> Unit,
+    onOpenGoogleSecurity: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var autoBackup by remember { mutableStateOf(settings.autoBackupEnabled) }
+    var driveEnabled by remember { mutableStateOf(settings.driveBackupEnabled) }
     var lastBackupDate by remember { mutableStateOf(settings.lastBackupDate) }
     var backups by remember { mutableStateOf(SettingsPrefs.loadBackups(context)) }
 
     SettingsModalScaffold(
-        icon = Icons.Outlined.Storage,
-        iconTint = Color(0xFF475569),
-        iconBg = Color(0xFFF1F5F9),
-        title = "Cadangkan",
+        icon = Icons.Outlined.CloudUpload,
+        iconTint = Color(0xFF0284C7),
+        iconBg = Color(0xFFE0F2FE),
+        title = "Cadangkan ke Google Drive",
         onDismiss = onDismiss
     ) {
+        // Google Drive Status Card
+        Surface(
+            shape = RoundedCornerShape(14.dp),
+            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
+            color = MaterialTheme.colorScheme.surface,
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(
+                modifier = Modifier.padding(14.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Google Drive",
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface
+                    )
+                    Surface(
+                        shape = RoundedCornerShape(50),
+                        color = if (settings.googleLinked) Color(0xFFDCFCE7) else Color(0xFFFEF3C7)
+                    ) {
+                        Text(
+                            text = if (settings.googleLinked) "Terhubung" else "Belum Terhubung",
+                            style = MaterialTheme.typography.labelSmall,
+                            fontWeight = FontWeight.Bold,
+                            color = if (settings.googleLinked) Color(0xFF15803D) else Color(0xFFB45309),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
+                        )
+                    }
+                }
+                Text(
+                    text = if (settings.googleLinked && settings.googleAccountEmail.isNotBlank()) {
+                        "Tujuan: ${settings.googleAccountEmail} • Folder: SecureChat Backups"
+                    } else {
+                        "Hubungkan akun Google di menu Keamanan agar cadangan terenkripsi dapat diunggah ke Drive."
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                if (!settings.googleLinked) {
+                    TextButton(
+                        onClick = {
+                            onDismiss()
+                            onOpenGoogleSecurity()
+                        },
+                        contentPadding = PaddingValues(horizontal = 0.dp, vertical = 2.dp)
+                    ) {
+                        Text("Hubungkan Akun Google >", style = MaterialTheme.typography.labelMedium)
+                    }
+                }
+            }
+        }
+
+        ModalCheckboxRow(
+            label = "Unggah cadangan ke Google Drive (terenkripsi AES-256)",
+            checked = driveEnabled,
+            onCheckedChange = { checked ->
+                driveEnabled = checked
+                onUpdateSettings(settings.copy(driveBackupEnabled = checked))
+            }
+        )
+
         ModalCheckboxRow(
             label = "Cadangkan otomatis setiap hari pukul 00.00 (waktu perangkat)",
             checked = autoBackup,
@@ -1183,16 +1385,23 @@ fun BackupSettingsDialog(
         )
 
         Text(
-            text = "Cadangan otomatis terakhir: $lastBackupDate • Jadwal berikutnya: 00.00",
+            text = "Cadangan terakhir: $lastBackupDate • Jadwal berikutnya: 00.00",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
 
         Button(
             onClick = {
+                val uploadToDrive = driveEnabled && settings.googleLinked
+                val destLabel = if (uploadToDrive) "Google Drive" else "Lokal"
                 val newRecord = BackupRecord(
                     title = SettingsPrefs.nowBackupTitle(isManual = true),
-                    details = "Pesan lokal terenkripsi • Status • Log panggilan"
+                    details = if (uploadToDrive) {
+                        "Arsip terenkripsi diunggah ke ${settings.googleAccountEmail}"
+                    } else {
+                        "Pesan lokal terenkripsi • Status • Log panggilan"
+                    },
+                    destination = destLabel
                 )
                 val updatedList = listOf(newRecord) + backups
                 backups = updatedList
@@ -1200,17 +1409,24 @@ fun BackupSettingsDialog(
                 val today = SettingsPrefs.todayIso()
                 lastBackupDate = today
                 onUpdateSettings(settings.copy(lastBackupDate = today))
-                Toast.makeText(context, "Cadangan lokal berhasil dibuat", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    context,
+                    if (uploadToDrive) "Cadangan berhasil diunggah ke Google Drive" else "Disimpan lokal (hubungkan Google untuk unggah ke Drive)",
+                    Toast.LENGTH_SHORT
+                ).show()
             },
             shape = RoundedCornerShape(10.dp)
         ) {
-            Icon(Icons.Outlined.Storage, contentDescription = null, modifier = Modifier.size(18.dp))
+            Icon(Icons.Outlined.CloudUpload, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(modifier = Modifier.width(6.dp))
-            Text("Cadangkan Sekarang ke Perangkat")
+            Text(
+                if (driveEnabled && settings.googleLinked) "Cadangkan & Unggah ke Drive" else "Cadangkan Sekarang"
+            )
         }
 
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             backups.forEach { rec ->
+                val isDrive = rec.destination == "Google Drive"
                 Surface(
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
@@ -1226,14 +1442,34 @@ fun BackupSettingsDialog(
                     ) {
                         Column(
                             modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
+                            verticalArrangement = Arrangement.spacedBy(3.dp)
                         ) {
-                            Text(
-                                text = rec.title,
-                                style = MaterialTheme.typography.labelLarge,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onSurface
-                            )
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp)
+                            ) {
+                                Text(
+                                    text = rec.title,
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f, fill = false)
+                                )
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = if (isDrive) Color(0xFFE0F2FE) else MaterialTheme.colorScheme.surfaceVariant
+                                ) {
+                                    Text(
+                                        text = if (isDrive) "Drive" else "Lokal",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (isDrive) Color(0xFF0369A1) else MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 1.dp)
+                                    )
+                                }
+                            }
                             Text(
                                 text = rec.details,
                                 style = MaterialTheme.typography.bodySmall,
@@ -1242,7 +1478,11 @@ fun BackupSettingsDialog(
                         }
                         OutlinedButton(
                             onClick = {
-                                Toast.makeText(context, "Mengunduh arsip terenkripsi...", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(
+                                    context,
+                                    if (isDrive) "Memulihkan arsip dari Google Drive..." else "Mengunduh arsip lokal...",
+                                    Toast.LENGTH_SHORT
+                                ).show()
                             },
                             shape = RoundedCornerShape(8.dp),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp)

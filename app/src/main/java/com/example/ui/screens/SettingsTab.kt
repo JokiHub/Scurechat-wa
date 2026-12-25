@@ -13,8 +13,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
@@ -49,9 +47,7 @@ private enum class SettingsDialogType {
 
 @Composable
 fun SettingsTab(
-    onThemePresetChange: (String) -> Unit = {},
-    onOpenGroupSettings: () -> Unit = {},
-    onOpenPageSettings: () -> Unit = {}
+    onThemePresetChange: (String) -> Unit = {}
 ) {
     val context = LocalContext.current
     var profile by remember { mutableStateOf(SettingsPrefs.loadProfile(context)) }
@@ -205,34 +201,19 @@ fun SettingsTab(
                 HorizontalDivider(thickness = 0.7.dp, color = MaterialTheme.colorScheme.outlineVariant)
 
                 SettingsMenuRow(
-                    icon = Icons.Outlined.Groups,
-                    iconTint = Color(0xFF0D9488),
-                    iconBg = Color(0xFFCCFBF1),
-                    title = "Pengaturan Grup",
-                    subtitle = "Kelola nama, URL, privasi & banner grup",
-                    onClick = onOpenGroupSettings
-                )
-                HorizontalDivider(thickness = 0.7.dp, color = MaterialTheme.colorScheme.outlineVariant)
-
-                SettingsMenuRow(
-                    icon = Icons.Outlined.Flag,
-                    iconTint = Color(0xFF0284C7),
-                    iconBg = Color(0xFFE0F2FE),
-                    title = "Pengaturan Halaman (FP)",
-                    subtitle = "Kelola halaman publik, kategori & promosi",
-                    onClick = onOpenPageSettings
-                )
-                HorizontalDivider(thickness = 0.7.dp, color = MaterialTheme.colorScheme.outlineVariant)
-
-                SettingsMenuRow(
                     icon = Icons.Outlined.Shield,
                     iconTint = Color(0xFFD97706),
                     iconBg = Color(0xFFFEF3C7),
-                    title = "Keamanan & Enkripsi Lokal",
-                    subtitle = when {
-                        settings.biometricEnabled -> "Sidik Jari Aktif • AES-256"
-                        settings.pinEnabled -> "PIN 6 Digit Aktif • AES-256"
-                        else -> "AES-256 Aktif"
+                    title = "Keamanan & Akun Google",
+                    subtitle = buildString {
+                        append(
+                            when {
+                                settings.biometricEnabled -> "Sidik Jari Aktif"
+                                settings.pinEnabled -> "PIN 6 Digit Aktif"
+                                else -> "AES-256 Aktif"
+                            }
+                        )
+                        if (settings.googleLinked) append(" • Google Terhubung")
                     },
                     onClick = { activeDialog = SettingsDialogType.SECURITY }
                 )
@@ -253,7 +234,13 @@ fun SettingsTab(
                     iconTint = Color(0xFF475569),
                     iconBg = Color(0xFFF1F5F9),
                     title = "Cadangkan",
-                    subtitle = if (settings.autoBackupEnabled) "Otomatis 00.00 • ${settings.lastBackupDate}" else "Manual • ${settings.lastBackupDate}",
+                    subtitle = if (settings.driveBackupEnabled && settings.googleLinked) {
+                        "Google Drive • ${settings.lastBackupDate}"
+                    } else if (settings.autoBackupEnabled) {
+                        "Otomatis 00.00 • ${settings.lastBackupDate}"
+                    } else {
+                        "Manual • ${settings.lastBackupDate}"
+                    },
                     onClick = { activeDialog = SettingsDialogType.BACKUP }
                 )
             }
@@ -348,6 +335,9 @@ fun SettingsTab(
                 onUpdateSettings = { updated ->
                     settings = updated
                     SettingsPrefs.saveSettings(context, updated)
+                },
+                onOpenGoogleSecurity = {
+                    activeDialog = SettingsDialogType.SECURITY
                 }
             )
         }

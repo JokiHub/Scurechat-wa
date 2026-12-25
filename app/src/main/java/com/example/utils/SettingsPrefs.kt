@@ -193,19 +193,23 @@ data class AppSettings(
     val pinOnOpen: Boolean = true,
     val pinOnCiphertext: Boolean = true,
     val pinCode: String = "123456",
+    val googleLinked: Boolean = false,
+    val googleAccountEmail: String = "",
     // Tema & Tampilan
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     val themePresetId: String = "emerald",
     val chatPattern: String = "Titik-titik",
     // Cadangkan
     val autoBackupEnabled: Boolean = true,
+    val driveBackupEnabled: Boolean = true,
     val lastBackupDate: String = "2026-12-25"
 )
 
 data class BackupRecord(
     val id: String = UUID.randomUUID().toString(),
     val title: String,
-    val details: String
+    val details: String,
+    val destination: String = "Google Drive"
 )
 
 object SettingsPrefs {
@@ -238,12 +242,15 @@ object SettingsPrefs {
     private const val KEY_PIN_OPEN = "sec_pin_open"
     private const val KEY_PIN_CIPHER = "sec_pin_cipher"
     private const val KEY_PIN_CODE = "sec_pin_code"
+    private const val KEY_GOOGLE_LINKED = "sec_google_linked"
+    private const val KEY_GOOGLE_EMAIL = "sec_google_email"
 
     private const val KEY_THEME_MODE = "theme_mode"
     private const val KEY_THEME_PRESET = "theme_preset_id"
     private const val KEY_CHAT_PATTERN = "chat_pattern"
 
     private const val KEY_AUTO_BACKUP = "auto_backup_enabled"
+    private const val KEY_DRIVE_BACKUP = "drive_backup_enabled"
     private const val KEY_LAST_BACKUP = "last_backup_date"
     private const val KEY_BACKUP_LIST = "backup_records_json"
 
@@ -298,10 +305,13 @@ object SettingsPrefs {
             pinOnOpen = p.getBoolean(KEY_PIN_OPEN, true),
             pinOnCiphertext = p.getBoolean(KEY_PIN_CIPHER, true),
             pinCode = p.getString(KEY_PIN_CODE, "123456") ?: "123456",
+            googleLinked = p.getBoolean(KEY_GOOGLE_LINKED, false),
+            googleAccountEmail = p.getString(KEY_GOOGLE_EMAIL, "") ?: "",
             themeMode = themeMode,
             themePresetId = presetId,
             chatPattern = p.getString(KEY_CHAT_PATTERN, "Titik-titik") ?: "Titik-titik",
             autoBackupEnabled = p.getBoolean(KEY_AUTO_BACKUP, true),
+            driveBackupEnabled = p.getBoolean(KEY_DRIVE_BACKUP, true),
             lastBackupDate = p.getString(KEY_LAST_BACKUP, "2026-12-25") ?: "2026-12-25"
         )
     }
@@ -324,10 +334,13 @@ object SettingsPrefs {
             .putBoolean(KEY_PIN_OPEN, settings.pinOnOpen)
             .putBoolean(KEY_PIN_CIPHER, settings.pinOnCiphertext)
             .putString(KEY_PIN_CODE, settings.pinCode)
+            .putBoolean(KEY_GOOGLE_LINKED, settings.googleLinked)
+            .putString(KEY_GOOGLE_EMAIL, settings.googleAccountEmail.trim())
             .putString(KEY_THEME_MODE, settings.themeMode.name)
             .putString(KEY_THEME_PRESET, settings.themePresetId)
             .putString(KEY_CHAT_PATTERN, settings.chatPattern)
             .putBoolean(KEY_AUTO_BACKUP, settings.autoBackupEnabled)
+            .putBoolean(KEY_DRIVE_BACKUP, settings.driveBackupEnabled)
             .putString(KEY_LAST_BACKUP, settings.lastBackupDate)
             .apply()
     }
@@ -360,7 +373,8 @@ object SettingsPrefs {
                         BackupRecord(
                             id = o.optString("id", UUID.randomUUID().toString()),
                             title = o.optString("title", "Cadangan Lokal"),
-                            details = o.optString("details", "Room Database terenkripsi")
+                            details = o.optString("details", "Room Database terenkripsi"),
+                            destination = o.optString("destination", "Google Drive")
                         )
                     )
                 }
@@ -376,6 +390,7 @@ object SettingsPrefs {
                     put("id", b.id)
                     put("title", b.title)
                     put("details", b.details)
+                    put("destination", b.destination)
                 }
             )
         }

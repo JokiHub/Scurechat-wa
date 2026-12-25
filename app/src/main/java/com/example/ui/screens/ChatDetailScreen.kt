@@ -1,14 +1,16 @@
 package com.example.ui.screens
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
@@ -23,17 +25,19 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.ContactEntity
 import com.example.data.MessageEntity
 import com.example.ui.theme.AvatarColors
-import com.example.ui.theme.DarkBubbleIn
-import com.example.ui.theme.DarkBubbleOut
-import com.example.ui.theme.LightBubbleIn
-import com.example.ui.theme.LightBubbleOut
+import com.example.utils.SettingsPrefs
 import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -50,17 +54,40 @@ fun ChatDetailScreen(
 ) {
     BackHandler { onBack() }
 
-    val isDark = isSystemInDarkTheme()
-    val bubbleOutColor = if (isDark) DarkBubbleOut else LightBubbleOut
-    val bubbleInColor = if (isDark) DarkBubbleIn else LightBubbleIn
+    val context = LocalContext.current
+    val appSettings = remember { SettingsPrefs.loadSettings(context) }
+    val activePreset = remember(appSettings.themePresetId) {
+        SettingsPrefs.getPreset(appSettings.themePresetId)
+    }
+
+    val bubbleOutColor = Color(activePreset.bubbleOutHex)
+    val bubbleOutTextColor = Color(activePreset.bubbleOutTextHex)
+    val bubbleInColor = Color(activePreset.surfaceHex)
+    val bubbleInTextColor = if (activePreset.isDark) Color(0xFFE9EDEF) else Color(0xFF111B21)
+    val chatBgColor = Color(activePreset.backgroundHex)
+    val patternDotColor = if (activePreset.isDark) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.055f)
+
+    val messageFontSize = when (appSettings.fontSizeLabel) {
+        "Kecil" -> 12.5.sp
+        "Besar" -> 16.5.sp
+        else -> 14.sp
+    }
+
     val avatarColor = AvatarColors[abs(contact.name.hashCode()) % AvatarColors.size]
 
     var textInput by remember { mutableStateOf("") }
     var showMenu by remember { mutableStateOf(false) }
     var showEncryptionDialog by remember { mutableStateOf(false) }
 
+    fun submitMessage() {
+        if (textInput.isNotBlank()) {
+            onSendMessage(textInput)
+            textInput = ""
+        }
+    }
+
     Scaffold(
-        containerColor = MaterialTheme.colorScheme.background,
+        containerColor = chatBgColor,
         topBar = {
             Column {
                 TopAppBar(
@@ -171,107 +198,148 @@ fun ChatDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(padding)
-                .background(MaterialTheme.colorScheme.background)
+                .background(chatBgColor)
         ) {
-            // Messages List
-            LazyColumn(
+            // Messages List with Pattern Background
+            Box(
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-                contentPadding = PaddingValues(vertical = 12.dp)
             ) {
-                item {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 6.dp),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Surface(
-                            color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(6.dp)
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Default.Lock,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(13.dp),
-                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                if (appSettings.chatPattern == "Titik-titik") {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val step = 24.dp.toPx()
+                        var y = step / 2f
+                        while (y < size.height) {
+                            var x = step / 2f
+                            while (x < size.width) {
+                                drawCircle(
+                                    color = patternDotColor,
+                                    radius = 1.6.dp.toPx(),
+                                    center = Offset(x, y)
                                 )
-                                Text(
-                                    text = "Pesan diamankan dengan enkripsi end-to-end lokal.",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
+                                x += step
                             }
+                            y += step
+                        }
+                    }
+                } else if (appSettings.chatPattern == "Garis Halus") {
+                    Canvas(modifier = Modifier.fillMaxSize()) {
+                        val step = 26.dp.toPx()
+                        var y = step
+                        while (y < size.height) {
+                            drawLine(
+                                color = patternDotColor,
+                                start = Offset(0f, y),
+                                end = Offset(size.width, y),
+                                strokeWidth = 1.dp.toPx()
+                            )
+                            y += step
                         }
                     }
                 }
 
-                items(messages) { message ->
-                    val isMe = message.senderId == "me"
-                    val timeStr = android.text.format.DateFormat.format("HH:mm", message.timestamp).toString()
-                    val displayContent = if (showRawCiphertext) message.ciphertext else message.plaintextPreview
-                    val bubbleShape = RoundedCornerShape(
-                        topStart = 16.dp,
-                        topEnd = 16.dp,
-                        bottomStart = if (isMe) 16.dp else 4.dp,
-                        bottomEnd = if (isMe) 4.dp else 16.dp
-                    )
-
-                    Box(
-                        modifier = Modifier.fillMaxWidth(),
-                        contentAlignment = if (isMe) Alignment.CenterEnd else Alignment.CenterStart
-                    ) {
-                        Surface(
-                            shape = bubbleShape,
-                            color = if (isMe) bubbleOutColor else bubbleInColor,
-                            shadowElevation = 0.5.dp,
-                            modifier = Modifier.widthIn(max = 300.dp)
+                LazyColumn(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    contentPadding = PaddingValues(vertical = 12.dp)
+                ) {
+                    item {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 6.dp),
+                            contentAlignment = Alignment.Center
                         ) {
-                            Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                                if (showRawCiphertext) {
+                            Surface(
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.8f),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Default.Lock,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(13.dp),
+                                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                    )
                                     Text(
-                                        text = "CIPHERTEXT (Encrypted in DB):",
+                                        text = "Pesan diamankan dengan enkripsi end-to-end lokal.",
                                         style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.primary
-                                    )
-                                    Spacer(modifier = Modifier.height(2.dp))
-                                    Text(
-                                        text = displayContent,
-                                        style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                                        color = MaterialTheme.colorScheme.onSurface
-                                    )
-                                } else {
-                                    Text(
-                                        text = displayContent,
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
                                 }
-                                Spacer(modifier = Modifier.height(3.dp))
-                                Row(
-                                    modifier = Modifier.align(Alignment.End),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                ) {
-                                    Text(
-                                        text = timeStr,
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant
-                                    )
-                                    if (isMe) {
+                            }
+                        }
+                    }
+
+                    items(messages) { message ->
+                        val isMe = message.senderId == "me"
+                        val timeStr = android.text.format.DateFormat.format("HH:mm", message.timestamp).toString()
+                        val displayContent = if (showRawCiphertext) message.ciphertext else message.plaintextPreview
+                        val bubbleShape = RoundedCornerShape(
+                            topStart = 16.dp,
+                            topEnd = 16.dp,
+                            bottomStart = if (isMe) 16.dp else 4.dp,
+                            bottomEnd = if (isMe) 4.dp else 16.dp
+                        )
+
+                        Box(
+                            modifier = Modifier.fillMaxWidth(),
+                            contentAlignment = if (isMe) Alignment.CenterEnd else Alignment.CenterStart
+                        ) {
+                            Surface(
+                                shape = bubbleShape,
+                                color = if (isMe) bubbleOutColor else bubbleInColor,
+                                shadowElevation = 0.5.dp,
+                                modifier = Modifier.widthIn(max = 300.dp)
+                            ) {
+                                Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
+                                    if (showRawCiphertext) {
                                         Text(
-                                            text = "✓✓",
+                                            text = "CIPHERTEXT (Encrypted in DB):",
                                             style = MaterialTheme.typography.labelSmall,
                                             color = MaterialTheme.colorScheme.primary
                                         )
+                                        Spacer(modifier = Modifier.height(2.dp))
+                                        Text(
+                                            text = displayContent,
+                                            style = MaterialTheme.typography.bodySmall.copy(
+                                                fontFamily = FontFamily.Monospace,
+                                                fontSize = (messageFontSize.value - 1.5f).sp
+                                            ),
+                                            color = if (isMe) bubbleOutTextColor else bubbleInTextColor
+                                        )
+                                    } else {
+                                        Text(
+                                            text = displayContent,
+                                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = messageFontSize),
+                                            color = if (isMe) bubbleOutTextColor else bubbleInTextColor
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.height(3.dp))
+                                    Row(
+                                        modifier = Modifier.align(Alignment.End),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Text(
+                                            text = timeStr,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = if (isMe) bubbleOutTextColor.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                        )
+                                        if (isMe) {
+                                            Text(
+                                                text = "✓✓",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                        }
                                     }
                                 }
                             }
@@ -306,6 +374,14 @@ fun ChatDetailScreen(
                                 )
                             }
                         },
+                        keyboardOptions = KeyboardOptions(
+                            imeAction = if (appSettings.enterToSend) ImeAction.Send else ImeAction.Default
+                        ),
+                        keyboardActions = KeyboardActions(
+                            onSend = {
+                                if (appSettings.enterToSend) submitMessage()
+                            }
+                        ),
                         shape = RoundedCornerShape(26.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
@@ -319,12 +395,7 @@ fun ChatDetailScreen(
                         maxLines = 4
                     )
                     FilledIconButton(
-                        onClick = {
-                            if (textInput.isNotBlank()) {
-                                onSendMessage(textInput)
-                                textInput = ""
-                            }
-                        },
+                        onClick = { submitMessage() },
                         shape = CircleShape,
                         colors = IconButtonDefaults.filledIconButtonColors(
                             containerColor = MaterialTheme.colorScheme.primary,

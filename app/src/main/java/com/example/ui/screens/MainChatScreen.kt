@@ -57,7 +57,6 @@ fun MainChatScreen(
     onThemePresetChange: (String) -> Unit = {}
 ) {
     var selectedTab by remember { mutableStateOf(0) }
-    var communityInitialType by remember { mutableStateOf(CommunityType.GROUP) }
     var showMenu by remember { mutableStateOf(false) }
     var showNewContactDialog by remember { mutableStateOf(false) }
     var showEncryptionAboutDialog by remember { mutableStateOf(false) }
@@ -363,19 +362,9 @@ fun MainChatScreen(
                         calls = calls,
                         onCallClick = onCallClick
                     )
-                    3 -> GroupPageTab(
-                        initialType = communityInitialType
-                    )
+                    3 -> GroupPageTab()
                     4 -> SettingsTab(
-                        onThemePresetChange = onThemePresetChange,
-                        onOpenGroupSettings = {
-                            communityInitialType = CommunityType.GROUP
-                            selectedTab = 3
-                        },
-                        onOpenPageSettings = {
-                            communityInitialType = CommunityType.PAGE
-                            selectedTab = 3
-                        }
+                        onThemePresetChange = onThemePresetChange
                     )
                 }
             }
