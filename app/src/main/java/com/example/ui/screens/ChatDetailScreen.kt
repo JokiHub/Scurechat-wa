@@ -1,12 +1,20 @@
 package com.example.ui.screens
 
+import android.net.Uri
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -20,6 +28,13 @@ import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.outlined.CardGiftcard
+import androidx.compose.material.icons.outlined.Close
+import androidx.compose.material.icons.outlined.Link
+import androidx.compose.material.icons.outlined.Mic
+import androidx.compose.material.icons.outlined.Mood
+import androidx.compose.material.icons.outlined.PushPin
+import androidx.compose.material.icons.outlined.Stop
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -32,12 +47,14 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.ContactEntity
 import com.example.data.MessageEntity
 import com.example.ui.theme.AvatarColors
 import com.example.utils.SettingsPrefs
+import kotlinx.coroutines.delay
 import kotlin.math.abs
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -74,15 +91,44 @@ fun ChatDetailScreen(
     }
 
     val avatarColor = AvatarColors[abs(contact.name.hashCode()) % AvatarColors.size]
+    val urlRegex = remember { Regex("""(https?://\S+|www\.\S+)""", RegexOption.IGNORE_CASE) }
 
     var textInput by remember { mutableStateOf("") }
     var showMenu by remember { mutableStateOf(false) }
     var showEncryptionDialog by remember { mutableStateOf(false) }
+    var showPublicProfile by remember { mutableStateOf(false) }
+    var showGiftDialog by remember { mutableStateOf(false) }
+    var showEmojiPicker by remember { mutableStateOf(false) }
+    var pinnedMessage by remember { mutableStateOf<String?>(null) }
+
+    // Voice note recording state
+    var isRecording by remember { mutableStateOf(false) }
+    var recordSeconds by remember { mutableStateOf(0) }
+    LaunchedEffect(isRecording) {
+        if (isRecording) {
+            recordSeconds = 0
+            while (isRecording) {
+                delay(1000L)
+                recordSeconds++
+            }
+        }
+    }
+
+    val filePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            val fileLabel = uri.lastPathSegment?.substringAfterLast("/") ?: "lampiran_media"
+            onSendMessage("[Lampiran File: $fileLabel]")
+            Toast.makeText(context, "Lampiran dikirim", Toast.LENGTH_SHORT).show()
+        }
+    }
 
     fun submitMessage() {
         if (textInput.isNotBlank()) {
             onSendMessage(textInput)
             textInput = ""
+            showEmojiPicker = false
         }
     }
 
@@ -101,7 +147,7 @@ fun ChatDetailScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             modifier = Modifier
                                 .clip(RoundedCornerShape(10.dp))
-                                .clickable { showEncryptionDialog = true }
+                                .clickable { showPublicProfile = true }
                                 .padding(vertical = 2.dp, horizontal = 2.dp)
                         ) {
                             Box(
@@ -126,7 +172,9 @@ fun ChatDetailScreen(
                                     Text(
                                         text = contact.name,
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = MaterialTheme.colorScheme.onSurface
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis
                                     )
                                     Icon(
                                         imageVector = Icons.Default.Lock,
@@ -149,6 +197,9 @@ fun ChatDetailScreen(
                         }
                     },
                     actions = {
+                        IconButton(onClick = { showGiftDialog = true }) {
+                            Icon(Icons.Outlined.CardGiftcard, contentDescription = "Kirim Hadiah", tint = Color(0xFFE11D48))
+                        }
                         IconButton(onClick = { onStartCall(false) }, modifier = Modifier.testTag("audio_call_button")) {
                             Icon(Icons.Default.Phone, contentDescription = "Panggilan Suara")
                         }
@@ -160,6 +211,13 @@ fun ChatDetailScreen(
                                 Icon(Icons.Default.MoreVert, contentDescription = "Menu")
                             }
                             DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                                DropdownMenuItem(
+                                    text = { Text("Lihat Profil Publik") },
+                                    onClick = {
+                                        showMenu = false
+                                        showPublicProfile = true
+                                    }
+                                )
                                 DropdownMenuItem(
                                     text = { Text(if (showRawCiphertext) "Sembunyikan Enkripsi" else "Lihat Ciphertext (E2EE)") },
                                     leadingIcon = { Icon(Icons.Default.Code, contentDescription = null) },
@@ -180,6 +238,7 @@ fun ChatDetailScreen(
                                     text = { Text("Bersihkan Chat") },
                                     onClick = {
                                         showMenu = false
+                                        pinnedMessage = null
                                         onClearChat()
                                     }
                                 )
@@ -187,10 +246,49 @@ fun ChatDetailScreen(
                         }
                     }
                 )
-                HorizontalDivider(
-                    thickness = 0.8.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
+                HorizontalDivider(thickness = 0.8.dp, color = MaterialTheme.colorScheme.outlineVariant)
+
+                // Pinned Message Banner
+                if (!pinnedMessage.isNullOrBlank()) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.primaryContainer,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.PushPin,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.onPrimaryContainer
+                            )
+                            Text(
+                                text = pinnedMessage!!,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onPrimaryContainer,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f)
+                            )
+                            IconButton(
+                                onClick = { pinnedMessage = null },
+                                modifier = Modifier.size(24.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Close,
+                                    contentDescription = "Lepas sematan",
+                                    modifier = Modifier.size(16.dp),
+                                    tint = MaterialTheme.colorScheme.onPrimaryContainer
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     ) { padding ->
@@ -269,7 +367,7 @@ fun ChatDetailScreen(
                                         tint = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
                                     Text(
-                                        text = "Pesan diamankan dengan enkripsi end-to-end lokal.",
+                                        text = "Pesan diamankan dengan enkripsi E2EE • Ketuk pesan untuk sematkan",
                                         style = MaterialTheme.typography.labelSmall,
                                         color = MaterialTheme.colorScheme.onPrimaryContainer
                                     )
@@ -282,6 +380,9 @@ fun ChatDetailScreen(
                         val isMe = message.senderId == "me"
                         val timeStr = android.text.format.DateFormat.format("HH:mm", message.timestamp).toString()
                         val displayContent = if (showRawCiphertext) message.ciphertext else message.plaintextPreview
+                        val matchedUrl = remember(message.plaintextPreview) {
+                            urlRegex.find(message.plaintextPreview)?.value
+                        }
                         val bubbleShape = RoundedCornerShape(
                             topStart = 16.dp,
                             topEnd = 16.dp,
@@ -297,7 +398,13 @@ fun ChatDetailScreen(
                                 shape = bubbleShape,
                                 color = if (isMe) bubbleOutColor else bubbleInColor,
                                 shadowElevation = 0.5.dp,
-                                modifier = Modifier.widthIn(max = 300.dp)
+                                modifier = Modifier
+                                    .widthIn(max = 300.dp)
+                                    .clip(bubbleShape)
+                                    .clickable {
+                                        pinnedMessage = message.plaintextPreview
+                                        Toast.makeText(context, "Pesan disematkan", Toast.LENGTH_SHORT).show()
+                                    }
                             ) {
                                 Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
                                     if (showRawCiphertext) {
@@ -322,6 +429,45 @@ fun ChatDetailScreen(
                                             color = if (isMe) bubbleOutTextColor else bubbleInTextColor
                                         )
                                     }
+
+                                    // Automatic Link Preview Card
+                                    if (!showRawCiphertext && matchedUrl != null) {
+                                        Spacer(modifier = Modifier.height(6.dp))
+                                        Surface(
+                                            shape = RoundedCornerShape(10.dp),
+                                            color = MaterialTheme.colorScheme.surface.copy(alpha = 0.9f),
+                                            border = BorderStroke(0.6.dp, MaterialTheme.colorScheme.outlineVariant)
+                                        ) {
+                                            Row(
+                                                modifier = Modifier.padding(8.dp),
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.Outlined.Link,
+                                                    contentDescription = null,
+                                                    modifier = Modifier.size(16.dp),
+                                                    tint = MaterialTheme.colorScheme.primary
+                                                )
+                                                Column {
+                                                    Text(
+                                                        text = "Pratinjau Tautan",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        fontWeight = FontWeight.Bold,
+                                                        color = MaterialTheme.colorScheme.onSurface
+                                                    )
+                                                    Text(
+                                                        text = matchedUrl,
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = MaterialTheme.colorScheme.primary,
+                                                        maxLines = 1,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+
                                     Spacer(modifier = Modifier.height(3.dp))
                                     Row(
                                         modifier = Modifier.align(Alignment.End),
@@ -348,6 +494,35 @@ fun ChatDetailScreen(
                 }
             }
 
+            // Emoji Picker Bar
+            AnimatedVisibility(visible = showEmojiPicker) {
+                val emojis = listOf("😊", "😂", "❤️", "👍", "🙏", "🎉", "🔥", "😎", "😍", "🥳", "✨", "👏", "🤝", "☕", "🎁", "💯")
+                Surface(
+                    color = MaterialTheme.colorScheme.surface,
+                    tonalElevation = 2.dp,
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState())
+                            .padding(horizontal = 10.dp, vertical = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        emojis.forEach { emoji ->
+                            Text(
+                                text = emoji,
+                                fontSize = 24.sp,
+                                modifier = Modifier
+                                    .clip(CircleShape)
+                                    .clickable { textInput += emoji }
+                                    .padding(6.dp)
+                            )
+                        }
+                    }
+                }
+            }
+
             // Input Bar
             Surface(
                 color = MaterialTheme.colorScheme.surface,
@@ -357,19 +532,28 @@ fun ChatDetailScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                        .padding(horizontal = 8.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     OutlinedTextField(
-                        value = textInput,
-                        onValueChange = { textInput = it },
-                        placeholder = { Text("Ketik pesan terenkripsi...") },
+                        value = if (isRecording) "Merekam suara... ${String.format("%02d:%02d", recordSeconds / 60, recordSeconds % 60)}" else textInput,
+                        onValueChange = { if (!isRecording) textInput = it },
+                        placeholder = { Text("Ketik pesan...") },
                         leadingIcon = {
-                            IconButton(onClick = { /* Attachment */ }) {
+                            IconButton(onClick = { showEmojiPicker = !showEmojiPicker }) {
+                                Icon(
+                                    imageVector = Icons.Outlined.Mood,
+                                    contentDescription = "Emoji",
+                                    tint = if (showEmojiPicker) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+                                )
+                            }
+                        },
+                        trailingIcon = {
+                            IconButton(onClick = { filePicker.launch("*/*") }) {
                                 Icon(
                                     imageVector = Icons.Default.AttachFile,
-                                    contentDescription = "Lampirkan",
+                                    contentDescription = "Lampirkan file",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
@@ -382,6 +566,7 @@ fun ChatDetailScreen(
                                 if (appSettings.enterToSend) submitMessage()
                             }
                         ),
+                        readOnly = isRecording,
                         shape = RoundedCornerShape(26.dp),
                         colors = OutlinedTextFieldDefaults.colors(
                             unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
@@ -394,21 +579,53 @@ fun ChatDetailScreen(
                             .testTag("message_input"),
                         maxLines = 4
                     )
-                    FilledIconButton(
-                        onClick = { submitMessage() },
-                        shape = CircleShape,
-                        colors = IconButtonDefaults.filledIconButtonColors(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary
-                        ),
-                        modifier = Modifier
-                            .size(48.dp)
-                            .testTag("send_message_button")
-                    ) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Filled.Send,
-                            contentDescription = "Kirim"
-                        )
+
+                    if (textInput.isBlank() && !isRecording) {
+                        FilledIconButton(
+                            onClick = { isRecording = true },
+                            shape = CircleShape,
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ),
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(Icons.Outlined.Mic, contentDescription = "Rekam suara")
+                        }
+                    } else if (isRecording) {
+                        FilledIconButton(
+                            onClick = {
+                                isRecording = false
+                                val dur = String.format("%02d:%02d", recordSeconds / 60, recordSeconds % 60)
+                                onSendMessage("[Pesan Suara • $dur]")
+                                Toast.makeText(context, "Pesan suara terkirim", Toast.LENGTH_SHORT).show()
+                            },
+                            shape = CircleShape,
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.error,
+                                contentColor = Color.White
+                            ),
+                            modifier = Modifier.size(48.dp)
+                        ) {
+                            Icon(Icons.Outlined.Stop, contentDescription = "Kirim suara")
+                        }
+                    } else {
+                        FilledIconButton(
+                            onClick = { submitMessage() },
+                            shape = CircleShape,
+                            colors = IconButtonDefaults.filledIconButtonColors(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary
+                            ),
+                            modifier = Modifier
+                                .size(48.dp)
+                                .testTag("send_message_button")
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.Send,
+                                contentDescription = "Kirim"
+                            )
+                        }
                     }
                 }
             }
@@ -420,6 +637,30 @@ fun ChatDetailScreen(
             contactName = contact.name,
             contactId = contact.id,
             onDismiss = { showEncryptionDialog = false }
+        )
+    }
+
+    if (showPublicProfile) {
+        PublicProfileDialog(
+            name = contact.name,
+            username = contact.name.lowercase().replace(" ", "-"),
+            bio = contact.about,
+            onDismiss = { showPublicProfile = false },
+            onSendGift = {
+                showPublicProfile = false
+                showGiftDialog = true
+            }
+        )
+    }
+
+    if (showGiftDialog) {
+        SendGiftDialog(
+            recipientName = contact.name,
+            onDismiss = { showGiftDialog = false },
+            onSent = {
+                onSendMessage("[Mengirim Hadiah Koin ke ${contact.name}]")
+                showGiftDialog = false
+            }
         )
     }
 }

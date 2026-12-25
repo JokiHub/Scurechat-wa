@@ -1,6 +1,11 @@
 package com.example.ui.screens
 
 import android.net.Uri
+import com.example.utils.MemberItem
+import androidx.compose.material.icons.outlined.Share
+import androidx.compose.material.icons.outlined.PersonAdd
+import androidx.compose.material.icons.outlined.CardGiftcard
+import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -57,8 +62,22 @@ fun GroupPageTab(
     var editingItem by remember { mutableStateOf<CommunityItem?>(null) }
     var isCreatingNew by remember { mutableStateOf(false) }
 
-    val filtered = remember(items, activeType) {
-        items.filter { it.type == activeType }
+    var searchQuery by remember { mutableStateOf("") }
+    var followedIds by remember { mutableStateOf(setOf<String>()) }
+    var giftTargetName by remember { mutableStateOf<String?>(null) }
+    var memberDialogTarget by remember { mutableStateOf<CommunityItem?>(null) }
+    val membersMap = remember {
+        mutableStateMapOf<String, List<MemberItem>>()
+    }
+
+    val filtered = remember(items, activeType, searchQuery) {
+        items.filter {
+            it.type == activeType &&
+                (searchQuery.isBlank() ||
+                    it.name.contains(searchQuery, ignoreCase = true) ||
+                    it.category.contains(searchQuery, ignoreCase = true) ||
+                    it.username.contains(searchQuery, ignoreCase = true))
+        }
     }
 
     if (editingItem != null) {
@@ -150,6 +169,16 @@ fun GroupPageTab(
             }
         }
 
+        // Directory Search Bar
+        OutlinedTextField(
+            value = searchQuery,
+            onValueChange = { searchQuery = it },
+            placeholder = { Text(if (activeType == CommunityType.GROUP) "Cari grup..." else "Cari komunitas / FP...") },
+            singleLine = true,
+            shape = RoundedCornerShape(14.dp),
+            modifier = Modifier.fillMaxWidth()
+        )
+
         // Action Header Row
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -239,17 +268,152 @@ fun GroupPageTab(
                 contentPadding = PaddingValues(bottom = 16.dp)
             ) {
                 items(filtered, key = { it.id }) { item ->
-                    CommunityPreviewCard(
-                        item = item,
-                        showManageButton = true,
-                        onManageClick = {
-                            isCreatingNew = false
-                            editingItem = item
+                    val isGroup = item.type == CommunityType.GROUP
+                    val isFollowed = followedIds.contains(item.id)
+                    val slug = item.username.ifBlank { GroupPageStore.slugify(item.name) }
+                    val shareUrl = if (isGroup) "https://cuitcuit.app/group/$slug" else "https://cuitcuit.app/community/$slug"
+                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        CommunityPreviewCard(
+                            item = item,
+                            showManageButton = true,
+                            onManageClick = {
+                                isCreatingNew = false
+                                editingItem = item
+                            }
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            if (!isGroup) {
+                                FilledTonalButton(
+                                    onClick = {
+                                        followedIds = if (isFollowed) followedIds - item.id else followedIds + item.id
+                                    },
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Text(if (isFollowed) "Mengikuti" else "Ikuti", style = MaterialTheme.typography.labelSmall)
+                                }
+                            } else {
+                                FilledTonalButton(
+                                    onClick = { memberDialogTarget = item },
+                                    shape = RoundedCornerShape(10.dp),
+                                    contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                    modifier = Modifier.weight(1f)
+                                ) {
+                                    Icon(Icons.Outlined.PersonAdd, contentDescription = null, modifier = Modifier.size(14.dp))
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Anggota", style = MaterialTheme.typography.labelSmall)
+                                }
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_TEXT, "Gabung di ${item.name} via CuitCuit: $shareUrl")
+                                    }
+                                    context.startActivity(Intent.createChooser(shareIntent, "Bagikan Tautan"))
+                                },
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Outlined.Share, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Bagikan", style = MaterialTheme.typography.labelSmall)
+                            }
+                            OutlinedButton(
+                                onClick = { giftTargetName = item.name },
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
+                                modifier = Modifier.weight(1f)
+                            ) {
+                                Icon(Icons.Outlined.CardGiftcard, contentDescription = null, modifier = Modifier.size(14.dp))
+                                Spacer(modifier = Modifier.width(4.dp))
+                                Text("Hadiah", style = MaterialTheme.typography.labelSmall)
+                            }
                         }
-                    )
+                    }
                 }
             }
         }
+    }
+
+    if (giftTargetName != null) {
+        SendGiftDialog(
+            recipientName = giftTargetName!!,
+            onDismiss = { giftTargetName = null }
+        )
+    }
+
+    if (memberDialogTarget != null) {
+        val target = memberDialogTarget!!
+        val currentList = membersMap[target.id] ?: listOf(
+            MemberItem("Anda", "Pemilik"),
+            MemberItem("Ahmad", "Moderator"),
+            MemberItem("Budi", "Anggota")
+        )
+        var newMemberName by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { memberDialogTarget = null },
+            title = { Text("Anggota & Moderator") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        OutlinedTextField(
+                            value = newMemberName,
+                            onValueChange = { newMemberName = it },
+                            placeholder = { Text("Undang nama/@username") },
+                            singleLine = true,
+                            shape = RoundedCornerShape(10.dp),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(
+                            onClick = {
+                                val nm = newMemberName.trim()
+                                if (nm.isNotEmpty()) {
+                                    membersMap[target.id] = currentList + MemberItem(nm, "Anggota")
+                                    newMemberName = ""
+                                }
+                            },
+                            shape = RoundedCornerShape(10.dp)
+                        ) {
+                            Text("Undang")
+                        }
+                    }
+                    currentList.forEach { member ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(member.name, style = MaterialTheme.typography.bodyMedium)
+                            FilterChip(
+                                selected = member.role != "Anggota",
+                                onClick = {
+                                    if (member.role != "Pemilik") {
+                                        val nextRole = if (member.role == "Moderator") "Anggota" else "Moderator"
+                                        membersMap[target.id] = currentList.map {
+                                            if (it.name == member.name) it.copy(role = nextRole) else it
+                                        }
+                                    }
+                                },
+                                label = { Text(member.role, style = MaterialTheme.typography.labelSmall) }
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { memberDialogTarget = null }) { Text("Selesai") }
+            }
+        )
     }
 }
 

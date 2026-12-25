@@ -11,12 +11,18 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Logout
+import androidx.compose.material.icons.outlined.AccountBalanceWallet
+import androidx.compose.material.icons.outlined.AdminPanelSettings
+import androidx.compose.material.icons.outlined.Campaign
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.ChevronRight
+import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.PersonOutline
+import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material.icons.outlined.Storage
 import androidx.compose.material3.*
@@ -33,6 +39,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.ui.theme.AvatarColors
+import com.example.utils.CuitCuitFeatureStore
 import com.example.utils.SettingsPrefs
 
 private enum class SettingsDialogType {
@@ -42,12 +49,20 @@ private enum class SettingsDialogType {
     CHAT,
     SECURITY,
     THEME,
-    BACKUP
+    BACKUP,
+    WALLET,
+    QR_CARD,
+    QR_SCANNER,
+    ADS_PROMO,
+    HELP,
+    ADMIN
 }
 
 @Composable
 fun SettingsTab(
-    onThemePresetChange: (String) -> Unit = {}
+    onThemePresetChange: (String) -> Unit = {},
+    totalContacts: Int = 0,
+    onLogout: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var profile by remember { mutableStateOf(SettingsPrefs.loadProfile(context)) }
@@ -57,6 +72,8 @@ fun SettingsTab(
     val avatarColor = AvatarColors[profile.avatarColorIndex.coerceIn(0, AvatarColors.lastIndex)]
     val initial = profile.name.trim().take(1).uppercase().ifEmpty { "S" }
     val activePreset = SettingsPrefs.getPreset(settings.themePresetId)
+    val coinBalance = CuitCuitFeatureStore.getCoinBalance(context)
+    val currentPlan = CuitCuitFeatureStore.getAccountPlan(context)
 
     Column(
         modifier = Modifier
@@ -152,7 +169,7 @@ fun SettingsTab(
             }
         }
 
-        // Grouped Menu Card
+        // Core Account & Preferences Card
         Surface(
             shape = RoundedCornerShape(18.dp),
             color = MaterialTheme.colorScheme.surface,
@@ -242,6 +259,78 @@ fun SettingsTab(
                         "Manual • ${settings.lastBackupDate}"
                     },
                     onClick = { activeDialog = SettingsDialogType.BACKUP }
+                )
+            }
+        }
+
+        // Wallet, Ads, Support & Admin Card
+        Surface(
+            shape = RoundedCornerShape(18.dp),
+            color = MaterialTheme.colorScheme.surface,
+            border = BorderStroke(0.8.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Column(modifier = Modifier.fillMaxWidth()) {
+                SettingsMenuRow(
+                    icon = Icons.Outlined.AccountBalanceWallet,
+                    iconTint = Color(0xFFD97706),
+                    iconBg = Color(0xFFFEF3C7),
+                    title = "Dompet, Koin & Hadiah",
+                    subtitle = "Saldo: %,d koin".format(coinBalance).replace(",", "."),
+                    onClick = { activeDialog = SettingsDialogType.WALLET }
+                )
+                HorizontalDivider(thickness = 0.7.dp, color = MaterialTheme.colorScheme.outlineVariant)
+
+                SettingsMenuRow(
+                    icon = Icons.Outlined.QrCode2,
+                    iconTint = Color(0xFF00897B),
+                    iconBg = Color(0xFFE0F2F1),
+                    title = "Kartu QR Hadiah Pribadi",
+                    subtitle = "Bagikan & pindai kode QR hadiah",
+                    onClick = { activeDialog = SettingsDialogType.QR_CARD }
+                )
+                HorizontalDivider(thickness = 0.7.dp, color = MaterialTheme.colorScheme.outlineVariant)
+
+                SettingsMenuRow(
+                    icon = Icons.Outlined.Campaign,
+                    iconTint = Color(0xFFEA580C),
+                    iconBg = Color(0xFFFFEDD5),
+                    title = "Iklan, Promosi & Upgrade",
+                    subtitle = "Paket aktif: $currentPlan",
+                    onClick = { activeDialog = SettingsDialogType.ADS_PROMO }
+                )
+                HorizontalDivider(thickness = 0.7.dp, color = MaterialTheme.colorScheme.outlineVariant)
+
+                SettingsMenuRow(
+                    icon = Icons.Outlined.HelpOutline,
+                    iconTint = Color(0xFF0284C7),
+                    iconBg = Color(0xFFE0F2FE),
+                    title = "Pusat Bantuan & Dukungan",
+                    subtitle = "FAQ & kontak layanan CuitCuit",
+                    onClick = { activeDialog = SettingsDialogType.HELP }
+                )
+                HorizontalDivider(thickness = 0.7.dp, color = MaterialTheme.colorScheme.outlineVariant)
+
+                SettingsMenuRow(
+                    icon = Icons.Outlined.AdminPanelSettings,
+                    iconTint = Color(0xFF4338CA),
+                    iconBg = Color(0xFFE0E7FF),
+                    title = "Panel Admin & Operasional",
+                    subtitle = "Dashboard koin, iklan, antrean & uji email",
+                    onClick = { activeDialog = SettingsDialogType.ADMIN }
+                )
+                HorizontalDivider(thickness = 0.7.dp, color = MaterialTheme.colorScheme.outlineVariant)
+
+                SettingsMenuRow(
+                    icon = Icons.AutoMirrored.Outlined.Logout,
+                    iconTint = Color(0xFFDC2626),
+                    iconBg = Color(0xFFFEE2E2),
+                    title = "Keluar Akun",
+                    subtitle = "Kembali ke halaman login / daftar",
+                    onClick = {
+                        CuitCuitFeatureStore.setAuthSession(context, false)
+                        onLogout()
+                    }
                 )
             }
         }
@@ -339,6 +428,31 @@ fun SettingsTab(
                 onOpenGoogleSecurity = {
                     activeDialog = SettingsDialogType.SECURITY
                 }
+            )
+        }
+        SettingsDialogType.WALLET -> {
+            WalletDialog(
+                onDismiss = { activeDialog = null },
+                onOpenQrCard = { activeDialog = SettingsDialogType.QR_CARD },
+                onOpenQrScanner = { activeDialog = SettingsDialogType.QR_SCANNER }
+            )
+        }
+        SettingsDialogType.QR_CARD -> {
+            PersonalQrCardDialog(onDismiss = { activeDialog = null })
+        }
+        SettingsDialogType.QR_SCANNER -> {
+            QrScannerDialog(onDismiss = { activeDialog = null })
+        }
+        SettingsDialogType.ADS_PROMO -> {
+            AdsPromoUpgradeDialog(onDismiss = { activeDialog = null })
+        }
+        SettingsDialogType.HELP -> {
+            HelpSupportDialog(onDismiss = { activeDialog = null })
+        }
+        SettingsDialogType.ADMIN -> {
+            AdminPanelDialog(
+                totalContacts = totalContacts,
+                onDismiss = { activeDialog = null }
             )
         }
         null -> Unit

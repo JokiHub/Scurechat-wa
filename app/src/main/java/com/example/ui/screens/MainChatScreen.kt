@@ -57,7 +57,8 @@ fun MainChatScreen(
     onAddContact: (String, String, String) -> Unit,
     onPostStatus: (String) -> Unit,
     onCallClick: (String, String, Boolean) -> Unit,
-    onThemePresetChange: (String) -> Unit = {}
+    onThemePresetChange: (String) -> Unit = {},
+    onLogout: () -> Unit = {}
 ) {
     var selectedTab by remember { mutableStateOf(0) }
     var showMenu by remember { mutableStateOf(false) }
@@ -372,7 +373,9 @@ fun MainChatScreen(
                     )
                     3 -> GroupPageTab()
                     4 -> SettingsTab(
-                        onThemePresetChange = onThemePresetChange
+                        onThemePresetChange = onThemePresetChange,
+                        totalContacts = contacts.size,
+                        onLogout = onLogout
                     )
                 }
             }
