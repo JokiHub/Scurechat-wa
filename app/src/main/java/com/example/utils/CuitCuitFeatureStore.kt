@@ -66,7 +66,7 @@ object CuitCuitFeatureStore {
 
     // --- Auth Session ---
     fun isLoggedIn(context: Context): Boolean =
-        prefs(context).getBoolean(KEY_LOGGED_IN, true) // Default true agar langsung masuk demo, bisa logout kapan saja
+        prefs(context).getBoolean(KEY_LOGGED_IN, false) // Default false agar selalu mulai dari layar login akun riil
 
     fun setAuthSession(context: Context, loggedIn: Boolean, method: String = "", identifier: String = "") {
         prefs(context).edit()
@@ -78,7 +78,7 @@ object CuitCuitFeatureStore {
 
     // --- Wallet & Coins ---
     fun getCoinBalance(context: Context): Int =
-        prefs(context).getInt(KEY_COIN_BALANCE, 12500)
+        prefs(context).getInt(KEY_COIN_BALANCE, 0)
 
     fun setCoinBalance(context: Context, balance: Int) {
         prefs(context).edit().putInt(KEY_COIN_BALANCE, balance.coerceAtLeast(0)).apply()
@@ -92,11 +92,7 @@ object CuitCuitFeatureStore {
     }
 
     fun loadTransactions(context: Context): List<CoinTransaction> {
-        val raw = prefs(context).getString(KEY_TX_JSON, null) ?: return listOf(
-            CoinTransaction(title = "Bonus Pendaftaran", amount = 10000, dateLabel = "24 Des 2026", bank = "Sistem"),
-            CoinTransaction(title = "Top-Up Koin", amount = 5000, dateLabel = "25 Des 2026", bank = "BCA"),
-            CoinTransaction(title = "Hadiah ke Komunitas", amount = -2500, dateLabel = "25 Des 2026", bank = "Dompet")
-        ).also { saveTransactions(context, it) }
+        val raw = prefs(context).getString(KEY_TX_JSON, null) ?: return emptyList()
         return runCatching {
             val arr = JSONArray(raw)
             buildList {
