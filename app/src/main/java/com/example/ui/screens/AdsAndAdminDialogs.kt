@@ -47,16 +47,20 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.utils.AdCampaign
 import com.example.utils.AdminConfig
+import com.example.utils.AdminRole
+import com.example.utils.AdminRoleManager
+import com.example.utils.AdminRoleState
 import com.example.utils.ConversionBonusTier
 import com.example.utils.CuitCuitFeatureStore
 import com.example.utils.GroupPageStore
+import kotlinx.coroutines.launch
 import kotlin.math.roundToLong
 
-private val AdminTeal = Color(0xFF0B7A66)
-private val AdminSurfaceBg = Color(0xFFF3F7F5)
-private val AdminHeading = Color(0xFF15342E)
-private val AdminSubtext = Color(0xFF60746F)
-private val AdminBorder = Color(0xFFE1EAE6)
+private val AdminTeal @Composable get() = MaterialTheme.colorScheme.primary
+private val AdminSurfaceBg @Composable get() = MaterialTheme.colorScheme.background
+private val AdminHeading @Composable get() = MaterialTheme.colorScheme.onSurface
+private val AdminSubtext @Composable get() = MaterialTheme.colorScheme.onSurfaceVariant
+private val AdminBorder @Composable get() = MaterialTheme.colorScheme.outlineVariant
 
 @Composable
 fun AdsPromoUpgradeDialog(
@@ -94,7 +98,7 @@ fun AdsPromoUpgradeDialog(
                             modifier = Modifier
                                 .size(38.dp)
                                 .clip(RoundedCornerShape(10.dp))
-                                .background(Color(0xFFFFEDD5)),
+                                .background(Color(0xFFEA580C).copy(alpha = 0.14f)),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(Icons.Outlined.Campaign, contentDescription = null, tint = Color(0xFFEA580C))
@@ -230,6 +234,7 @@ fun AdsPromoUpgradeDialog(
 
 private enum class AdminSection {
     HOME,
+    ASSISTANTS,
     QUEUE,
     COMMISSION,
     SUPPORT,
@@ -243,14 +248,45 @@ private enum class AdminSection {
 @Composable
 fun AdminPanelDialog(
     totalContacts: Int,
+    adminRoleState: AdminRoleState = AdminRoleState(),
     onDismiss: () -> Unit
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var activeSection by remember { mutableStateOf(AdminSection.HOME) }
     var config by remember { mutableStateOf(CuitCuitFeatureStore.loadAdminConfig(context)) }
     var financeQueue by remember { mutableStateOf(CuitCuitFeatureStore.loadAdminFinanceQueue(context)) }
     var adQueue by remember { mutableStateOf(CuitCuitFeatureStore.loadAdminAdQueue(context)) }
     val groupCount = remember { GroupPageStore.loadItems(context).size }
+
+    var assistantEmailInput by remember { mutableStateOf("") }
+    var isUpdatingAssistant by remember { mutableStateOf(false) }
+    var assistantFeedbackError by remember { mutableStateOf<String?>(null) }
+
+    if (!adminRoleState.canAccessAdminPanel) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            icon = {
+                Icon(
+                    Icons.Outlined.Shield,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.error
+                )
+            },
+            title = { Text("Akses Ditolak") },
+            text = {
+                Text(
+                    "Panel Admin hanya dapat diakses oleh Admin Utama (${AdminRoleManager.PRIMARY_ADMIN_EMAIL}) atau asisten yang telah ditambahkan."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = onDismiss) {
+                    Text("Tutup")
+                }
+            }
+        )
+        return
+    }
 
     fun saveConfigAndToast(updated: AdminConfig, message: String) {
         config = updated
@@ -268,7 +304,7 @@ fun AdminPanelDialog(
     ) {
         Surface(
             shape = RoundedCornerShape(22.dp),
-            color = if (isSubModal) Color.White else AdminSurfaceBg,
+            color = if (isSubModal) MaterialTheme.colorScheme.surface else AdminSurfaceBg,
             modifier = Modifier
                 .fillMaxWidth(0.95f)
                 .heightIn(max = 740.dp)
@@ -294,6 +330,26 @@ fun AdminPanelDialog(
                             ) {
                                 Icon(Icons.Outlined.Shield, contentDescription = null, tint = AdminHeading, modifier = Modifier.size(24.dp))
                                 Text("Panel Admin", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold, color = AdminHeading)
+                                Surface(
+                                    shape = RoundedCornerShape(50),
+                                    color = if (adminRoleState.role == AdminRole.PRIMARY) {
+                                        MaterialTheme.colorScheme.primaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceVariant
+                                    }
+                                ) {
+                                    Text(
+                                        text = if (adminRoleState.role == AdminRole.PRIMARY) "Utama" else "Asisten",
+                                        style = MaterialTheme.typography.labelSmall,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (adminRoleState.role == AdminRole.PRIMARY) {
+                                            MaterialTheme.colorScheme.onPrimaryContainer
+                                        } else {
+                                            MaterialTheme.colorScheme.onSurfaceVariant
+                                        },
+                                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
+                                    )
+                                }
                             }
                             AdminCloseCircleButton(onClick = onDismiss)
                         }
@@ -312,8 +368,8 @@ fun AdminPanelDialog(
                             OutlinedButton(
                                 onClick = { activeSection = AdminSection.QUEUE },
                                 shape = RoundedCornerShape(10.dp),
-                                border = BorderStroke(1.dp, Color(0xFFD6E2DD)),
-                                colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = AdminTeal),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface, contentColor = AdminTeal),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                             ) {
                                 Icon(Icons.Outlined.Inbox, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -324,11 +380,24 @@ fun AdminPanelDialog(
 
                         Surface(
                             shape = RoundedCornerShape(18.dp),
-                            color = Color.White,
-                            border = BorderStroke(1.dp, Color(0xFFE3ECE8)),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             Column(modifier = Modifier.fillMaxWidth()) {
+                                AdminMenuRow(
+                                    icon = Icons.Outlined.Shield,
+                                    iconTint = MaterialTheme.colorScheme.primary,
+                                    iconBg = MaterialTheme.colorScheme.primaryContainer,
+                                    title = "Admin & Asisten",
+                                    subtitle = if (adminRoleState.canManageAssistants) {
+                                        "Utama: ${AdminRoleManager.PRIMARY_ADMIN_EMAIL} · ${adminRoleState.assistantEmails.size} asisten terdaftar."
+                                    } else {
+                                        "${adminRoleState.assistantEmails.size} asisten terdaftar · Hanya Admin Utama dapat mengelola."
+                                    },
+                                    onClick = { activeSection = AdminSection.ASSISTANTS }
+                                )
+                                HorizontalDivider(thickness = 0.8.dp, color = MaterialTheme.colorScheme.outlineVariant)
                                 AdminMenuRow(
                                     icon = Icons.Outlined.AutoAwesome,
                                     iconTint = Color(0xFFD97706),
@@ -337,7 +406,7 @@ fun AdminPanelDialog(
                                     subtitle = "Bonus login ${config.loginBonusCoins} Koin · Umur grup/FP ${config.minGroupAgeDays} hari.",
                                     onClick = { activeSection = AdminSection.COMMISSION }
                                 )
-                                HorizontalDivider(thickness = 0.8.dp, color = Color(0xFFEDF3F0))
+                                HorizontalDivider(thickness = 0.8.dp, color = MaterialTheme.colorScheme.outlineVariant)
                                 AdminMenuRow(
                                     icon = Icons.Outlined.HeadsetMic,
                                     iconTint = Color(0xFF0F766E),
@@ -346,7 +415,7 @@ fun AdminPanelDialog(
                                     subtitle = "Atur email, nomor telepon, jam layanan, dan catatan bantuan.",
                                     onClick = { activeSection = AdminSection.SUPPORT }
                                 )
-                                HorizontalDivider(thickness = 0.8.dp, color = Color(0xFFEDF3F0))
+                                HorizontalDivider(thickness = 0.8.dp, color = MaterialTheme.colorScheme.outlineVariant)
                                 AdminMenuRow(
                                     icon = Icons.Outlined.AccountBalance,
                                     iconTint = Color(0xFFDC2626),
@@ -355,7 +424,7 @@ fun AdminPanelDialog(
                                     subtitle = "${if (config.depositEnabled) "Deposit Aktif" else "Deposit Nonaktif"} · ${config.depositBankName} (${config.depositAccountNumber})",
                                     onClick = { activeSection = AdminSection.DEPOSIT }
                                 )
-                                HorizontalDivider(thickness = 0.8.dp, color = Color(0xFFEDF3F0))
+                                HorizontalDivider(thickness = 0.8.dp, color = MaterialTheme.colorScheme.outlineVariant)
                                 AdminMenuRow(
                                     icon = Icons.Outlined.CurrencyExchange,
                                     iconTint = Color(0xFF2563EB),
@@ -364,7 +433,7 @@ fun AdminPanelDialog(
                                     subtitle = "Kelola kurs konversi, paket koin, bonus tier, dan transaksi koin.",
                                     onClick = { activeSection = AdminSection.CONVERSION }
                                 )
-                                HorizontalDivider(thickness = 0.8.dp, color = Color(0xFFEDF3F0))
+                                HorizontalDivider(thickness = 0.8.dp, color = MaterialTheme.colorScheme.outlineVariant)
                                 AdminMenuRow(
                                     icon = Icons.Outlined.Campaign,
                                     iconTint = Color(0xFF16A34A),
@@ -373,7 +442,7 @@ fun AdminPanelDialog(
                                     subtitle = "${CuitCuitFeatureStore.formatRupiahSpaced(config.textAdPricePerDay)} / hari · Target ${CuitCuitFeatureStore.formatDots(config.textAdDailyImpressions)} tayang / hari.",
                                     onClick = { activeSection = AdminSection.TEXT_ADS }
                                 )
-                                HorizontalDivider(thickness = 0.8.dp, color = Color(0xFFEDF3F0))
+                                HorizontalDivider(thickness = 0.8.dp, color = MaterialTheme.colorScheme.outlineVariant)
                                 AdminMenuRow(
                                     icon = Icons.Outlined.VideoLibrary,
                                     iconTint = Color(0xFF9333EA),
@@ -382,7 +451,7 @@ fun AdminPanelDialog(
                                     subtitle = "Moderasi dan kelola kampanye iklan video pengguna.",
                                     onClick = { activeSection = AdminSection.VIDEO_ADS }
                                 )
-                                HorizontalDivider(thickness = 0.8.dp, color = Color(0xFFEDF3F0))
+                                HorizontalDivider(thickness = 0.8.dp, color = MaterialTheme.colorScheme.outlineVariant)
                                 AdminMenuRow(
                                     icon = Icons.Outlined.Inbox,
                                     iconTint = Color(0xFF4F46E5),
@@ -391,6 +460,254 @@ fun AdminPanelDialog(
                                     subtitle = "Moderasi permintaan promosi grup dan halaman komunitas.",
                                     onClick = { activeSection = AdminSection.GROUP_PROMO }
                                 )
+                            }
+                        }
+                    }
+                }
+
+                AdminSection.ASSISTANTS -> {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        AdminModalHeader(
+                            icon = Icons.Outlined.Shield,
+                            iconTint = MaterialTheme.colorScheme.primary,
+                            iconBg = MaterialTheme.colorScheme.primaryContainer,
+                            title = "Admin Utama & Asisten",
+                            subtitle = if (adminRoleState.canManageAssistants) {
+                                "Tambahkan atau hapus email akun Google asisten admin."
+                            } else {
+                                "Daftar admin aktif untuk operasional aplikasi."
+                            },
+                            onClose = { activeSection = AdminSection.HOME }
+                        )
+                        HorizontalDivider(color = AdminBorder)
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .verticalScroll(rememberScrollState())
+                                .padding(18.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            // Primary Admin Card (locked)
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .padding(14.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.SpaceBetween
+                                ) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(2.dp)
+                                    ) {
+                                        Text(
+                                            text = AdminRoleManager.PRIMARY_ADMIN_EMAIL,
+                                            style = MaterialTheme.typography.bodyMedium,
+                                            fontWeight = FontWeight.Bold,
+                                            color = AdminHeading
+                                        )
+                                        Text(
+                                            text = "Admin Utama (permanen & tidak dapat dihapus)",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = AdminSubtext
+                                        )
+                                    }
+                                    Surface(
+                                        shape = RoundedCornerShape(50),
+                                        color = MaterialTheme.colorScheme.primary
+                                    ) {
+                                        Text(
+                                            text = "Utama",
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.onPrimary,
+                                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                        )
+                                    }
+                                }
+                            }
+
+                            if (adminRoleState.canManageAssistants) {
+                                Surface(
+                                    shape = RoundedCornerShape(14.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                    border = BorderStroke(0.8.dp, AdminBorder),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Column(
+                                        modifier = Modifier.padding(14.dp),
+                                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                                    ) {
+                                        Text(
+                                            text = "Tambah Asisten Admin",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = AdminHeading
+                                        )
+                                        OutlinedTextField(
+                                            value = assistantEmailInput,
+                                            onValueChange = {
+                                                assistantEmailInput = it
+                                                assistantFeedbackError = null
+                                            },
+                                            placeholder = {
+                                                Text(
+                                                    "email.asisten@gmail.com",
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+                                                )
+                                            },
+                                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                                            singleLine = true,
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = OutlinedTextFieldDefaults.colors(
+                                                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                                                focusedContainerColor = MaterialTheme.colorScheme.surface,
+                                                unfocusedBorderColor = AdminBorder,
+                                                focusedBorderColor = AdminTeal
+                                            ),
+                                            modifier = Modifier.fillMaxWidth()
+                                        )
+                                        assistantFeedbackError?.let { msg ->
+                                            Text(
+                                                text = msg,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.error
+                                            )
+                                        }
+                                        Button(
+                                            onClick = {
+                                                if (isUpdatingAssistant) return@Button
+                                                isUpdatingAssistant = true
+                                                assistantFeedbackError = null
+                                                scope.launch {
+                                                    val result = AdminRoleManager.addAssistant(
+                                                        context = context,
+                                                        currentAssistants = adminRoleState.assistantEmails,
+                                                        rawEmail = assistantEmailInput
+                                                    )
+                                                    isUpdatingAssistant = false
+                                                    result.onSuccess {
+                                                        assistantEmailInput = ""
+                                                        Toast.makeText(context, "Asisten admin berhasil ditambahkan", Toast.LENGTH_SHORT).show()
+                                                    }.onFailure { err ->
+                                                        assistantFeedbackError = err.message ?: "Gagal menambahkan asisten"
+                                                    }
+                                                }
+                                            },
+                                            enabled = !isUpdatingAssistant && assistantEmailInput.isNotBlank(),
+                                            shape = RoundedCornerShape(12.dp),
+                                            colors = ButtonDefaults.buttonColors(
+                                                containerColor = AdminTeal,
+                                                contentColor = MaterialTheme.colorScheme.onPrimary
+                                            ),
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .height(48.dp)
+                                        ) {
+                                            if (isUpdatingAssistant) {
+                                                CircularProgressIndicator(
+                                                    color = MaterialTheme.colorScheme.onPrimary,
+                                                    strokeWidth = 2.dp,
+                                                    modifier = Modifier.size(18.dp)
+                                                )
+                                                Spacer(modifier = Modifier.width(8.dp))
+                                                Text("Menyimpan...")
+                                            } else {
+                                                Icon(Icons.Outlined.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                                                Spacer(modifier = Modifier.width(6.dp))
+                                                Text("Tambah Asisten", fontWeight = FontWeight.SemiBold)
+                                            }
+                                        }
+                                    }
+                                }
+                            } else {
+                                Surface(
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
+                                    border = BorderStroke(0.8.dp, AdminBorder),
+                                    modifier = Modifier.fillMaxWidth()
+                                ) {
+                                    Text(
+                                        text = "Anda masuk sebagai Asisten Admin. Hanya Admin Utama (${AdminRoleManager.PRIMARY_ADMIN_EMAIL}) yang dapat menambah atau menghapus asisten.",
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = AdminSubtext,
+                                        modifier = Modifier.padding(12.dp)
+                                    )
+                                }
+                            }
+
+                            AdminQueueSectionCard(
+                                title = "Daftar Asisten (${adminRoleState.assistantEmails.size})",
+                                emptyText = "Belum ada asisten admin yang ditambahkan."
+                            ) {
+                                adminRoleState.assistantEmails.forEach { email ->
+                                    Surface(
+                                        shape = RoundedCornerShape(12.dp),
+                                        color = MaterialTheme.colorScheme.surfaceVariant,
+                                        border = BorderStroke(0.8.dp, AdminBorder),
+                                        modifier = Modifier.fillMaxWidth()
+                                    ) {
+                                        Row(
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(horizontal = 12.dp, vertical = 8.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.SpaceBetween
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.weight(1f),
+                                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                                            ) {
+                                                Text(
+                                                    text = email,
+                                                    style = MaterialTheme.typography.bodyMedium,
+                                                    fontWeight = FontWeight.SemiBold,
+                                                    color = AdminHeading,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    text = "Asisten Admin • Akses operasional",
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = AdminSubtext
+                                                )
+                                            }
+                                            if (adminRoleState.canManageAssistants) {
+                                                IconButton(
+                                                    onClick = {
+                                                        if (isUpdatingAssistant) return@IconButton
+                                                        isUpdatingAssistant = true
+                                                        scope.launch {
+                                                            val result = AdminRoleManager.removeAssistant(
+                                                                context = context,
+                                                                currentAssistants = adminRoleState.assistantEmails,
+                                                                emailToRemove = email
+                                                            )
+                                                            isUpdatingAssistant = false
+                                                            result.onSuccess {
+                                                                Toast.makeText(context, "Asisten dihapus", Toast.LENGTH_SHORT).show()
+                                                            }.onFailure { err ->
+                                                                Toast.makeText(context, err.message ?: "Gagal menghapus asisten", Toast.LENGTH_LONG).show()
+                                                            }
+                                                        }
+                                                    },
+                                                    enabled = !isUpdatingAssistant
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Outlined.DeleteOutline,
+                                                        contentDescription = "Hapus asisten $email",
+                                                        tint = MaterialTheme.colorScheme.error
+                                                    )
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -438,8 +755,8 @@ fun AdminPanelDialog(
                             OutlinedButton(
                                 onClick = { activeSection = AdminSection.HOME },
                                 shape = RoundedCornerShape(10.dp),
-                                border = BorderStroke(1.dp, Color(0xFFD6E2DD)),
-                                colors = ButtonDefaults.outlinedButtonColors(containerColor = Color.White, contentColor = AdminTeal),
+                                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                                colors = ButtonDefaults.outlinedButtonColors(containerColor = MaterialTheme.colorScheme.surface, contentColor = AdminTeal),
                                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                             ) {
                                 Icon(Icons.Outlined.Shield, contentDescription = null, modifier = Modifier.size(16.dp))
@@ -456,7 +773,7 @@ fun AdminPanelDialog(
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
                                     border = BorderStroke(0.8.dp, AdminBorder),
-                                    color = Color(0xFFF9FBFA),
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -531,7 +848,7 @@ fun AdminPanelDialog(
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
                                     border = BorderStroke(0.8.dp, AdminBorder),
-                                    color = Color(0xFFF9FBFA),
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -575,7 +892,7 @@ fun AdminPanelDialog(
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
                                     border = BorderStroke(0.8.dp, AdminBorder),
-                                    color = Color(0xFFF9FBFA),
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
                                     Row(
@@ -709,7 +1026,7 @@ fun AdminPanelDialog(
                                 OutlinedTextField(
                                     value = notesInput,
                                     onValueChange = { notesInput = it },
-                                    placeholder = { Text("Pesan singkat untuk pengguna yang membutuhkan bantuan.", color = Color(0xFF8AA09A)) },
+                                    placeholder = { Text("Pesan singkat untuk pengguna yang membutuhkan bantuan.", color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)) },
                                     minLines = 3,
                                     shape = RoundedCornerShape(12.dp),
                                     colors = OutlinedTextFieldDefaults.colors(
@@ -770,7 +1087,7 @@ fun AdminPanelDialog(
                             // Card 1: Status Fitur Deposit
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.surface,
                                 border = BorderStroke(1.dp, AdminBorder),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -785,14 +1102,17 @@ fun AdminPanelDialog(
                                         Text("Status Fitur Deposit", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold, color = AdminHeading)
                                         Surface(
                                             shape = RoundedCornerShape(50),
-                                            color = if (depositEnabled) Color(0xFFDCFCE7) else Color(0xFFFEE2E2),
-                                            border = BorderStroke(0.6.dp, if (depositEnabled) Color(0xFF86EFAC) else Color(0xFFFCA5A5))
+                                            color = if (depositEnabled) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.errorContainer,
+                                            border = BorderStroke(
+                                                0.6.dp,
+                                                if (depositEnabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.4f) else MaterialTheme.colorScheme.error.copy(alpha = 0.4f)
+                                            )
                                         ) {
                                             Text(
                                                 text = if (depositEnabled) "Aktif" else "Nonaktif",
                                                 style = MaterialTheme.typography.labelSmall,
                                                 fontWeight = FontWeight.Bold,
-                                                color = if (depositEnabled) Color(0xFF15803D) else Color(0xFFDC2626),
+                                                color = if (depositEnabled) MaterialTheme.colorScheme.onPrimaryContainer else MaterialTheme.colorScheme.onErrorContainer,
                                                 modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp)
                                             )
                                         }
@@ -817,7 +1137,8 @@ fun AdminPanelDialog(
                                             },
                                             shape = RoundedCornerShape(12.dp),
                                             colors = ButtonDefaults.buttonColors(
-                                                containerColor = if (depositEnabled) Color(0xFFDC2626) else AdminTeal
+                                                containerColor = if (depositEnabled) MaterialTheme.colorScheme.error else AdminTeal,
+                                                contentColor = if (depositEnabled) MaterialTheme.colorScheme.onError else MaterialTheme.colorScheme.onPrimary
                                             ),
                                             contentPadding = PaddingValues(horizontal = 24.dp, vertical = 12.dp)
                                         ) {
@@ -830,7 +1151,7 @@ fun AdminPanelDialog(
                             // Card 2: Rekening Tujuan Deposit
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.surface,
                                 border = BorderStroke(1.dp, AdminBorder),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -931,7 +1252,7 @@ fun AdminPanelDialog(
                             // Summary Bar
                             Surface(
                                 shape = RoundedCornerShape(10.dp),
-                                color = Color(0xFFF1F5F3),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
                                 border = BorderStroke(0.8.dp, AdminBorder),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -975,7 +1296,7 @@ fun AdminPanelDialog(
                             tiers.forEach { tier ->
                                 Surface(
                                     shape = RoundedCornerShape(12.dp),
-                                    color = Color(0xFFF7FAF8),
+                                    color = MaterialTheme.colorScheme.surfaceVariant,
                                     border = BorderStroke(0.8.dp, AdminBorder),
                                     modifier = Modifier.fillMaxWidth()
                                 ) {
@@ -1000,8 +1321,8 @@ fun AdminPanelDialog(
                                                 singleLine = true,
                                                 shape = RoundedCornerShape(10.dp),
                                                 colors = OutlinedTextFieldDefaults.colors(
-                                                    unfocusedContainerColor = Color.White,
-                                                    focusedContainerColor = Color.White,
+                                                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                                                    focusedContainerColor = MaterialTheme.colorScheme.surface,
                                                     unfocusedBorderColor = AdminBorder,
                                                     focusedBorderColor = AdminTeal
                                                 ),
@@ -1022,8 +1343,8 @@ fun AdminPanelDialog(
                                                 singleLine = true,
                                                 shape = RoundedCornerShape(10.dp),
                                                 colors = OutlinedTextFieldDefaults.colors(
-                                                    unfocusedContainerColor = Color.White,
-                                                    focusedContainerColor = Color.White,
+                                                    unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                                                    focusedContainerColor = MaterialTheme.colorScheme.surface,
                                                     unfocusedBorderColor = AdminBorder,
                                                     focusedBorderColor = AdminTeal
                                                 ),
@@ -1035,7 +1356,7 @@ fun AdminPanelDialog(
                                             shape = RoundedCornerShape(10.dp),
                                             border = BorderStroke(1.dp, Color(0xFFFCA5A5)),
                                             colors = IconButtonDefaults.outlinedIconButtonColors(
-                                                containerColor = Color.White,
+                                                containerColor = MaterialTheme.colorScheme.surface,
                                                 contentColor = Color(0xFFDC2626)
                                             ),
                                             modifier = Modifier.size(44.dp)
@@ -1119,7 +1440,7 @@ fun AdminPanelDialog(
                             // Simulasi Paket Durasi Iklan Card
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
-                                color = Color(0xFFF7FAF8),
+                                color = MaterialTheme.colorScheme.surfaceVariant,
                                 border = BorderStroke(1.dp, AdminBorder),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -1139,7 +1460,7 @@ fun AdminPanelDialog(
                                             val isSelected = selectedPkgDays == days
                                             Surface(
                                                 shape = RoundedCornerShape(50),
-                                                color = if (isSelected) AdminTeal else Color.White,
+                                                color = if (isSelected) AdminTeal else MaterialTheme.colorScheme.surface,
                                                 border = BorderStroke(1.dp, if (isSelected) AdminTeal else AdminBorder),
                                                 modifier = Modifier
                                                     .clip(RoundedCornerShape(50))
@@ -1149,7 +1470,7 @@ fun AdminPanelDialog(
                                                     text = label,
                                                     style = MaterialTheme.typography.labelMedium,
                                                     fontWeight = FontWeight.SemiBold,
-                                                    color = if (isSelected) Color.White else AdminHeading,
+                                                    color = if (isSelected) MaterialTheme.colorScheme.onPrimary else AdminHeading,
                                                     modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp)
                                                 )
                                             }
@@ -1158,7 +1479,7 @@ fun AdminPanelDialog(
 
                                     Surface(
                                         shape = RoundedCornerShape(10.dp),
-                                        color = Color.White,
+                                        color = MaterialTheme.colorScheme.surface,
                                         border = BorderStroke(0.8.dp, AdminBorder),
                                         modifier = Modifier.fillMaxWidth()
                                     ) {
@@ -1247,7 +1568,7 @@ fun AdminPanelDialog(
                         ) {
                             Surface(
                                 shape = RoundedCornerShape(16.dp),
-                                color = Color.White,
+                                color = MaterialTheme.colorScheme.surface,
                                 border = BorderStroke(1.dp, AdminBorder),
                                 modifier = Modifier.fillMaxWidth()
                             ) {
@@ -1532,7 +1853,7 @@ private fun AdminLabeledTextField(
         OutlinedTextField(
             value = value,
             onValueChange = onValueChange,
-            placeholder = { Text(placeholder, color = Color(0xFF8AA09A)) },
+            placeholder = { Text(placeholder, color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)) },
             keyboardOptions = KeyboardOptions(keyboardType = keyboardType),
             singleLine = true,
             shape = RoundedCornerShape(12.dp),
@@ -1562,7 +1883,7 @@ private fun DurationDiscountRow(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(8.dp))
-            .background(if (isHighlighted) Color(0xFFE6F3EF) else Color.Transparent)
+            .background(if (isHighlighted) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f) else Color.Transparent)
             .clickable(onClick = onSelect)
             .padding(horizontal = 4.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -1576,8 +1897,8 @@ private fun DurationDiscountRow(
             singleLine = true,
             shape = RoundedCornerShape(8.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                unfocusedContainerColor = Color.White,
-                focusedContainerColor = Color.White,
+                unfocusedContainerColor = MaterialTheme.colorScheme.surface,
+                focusedContainerColor = MaterialTheme.colorScheme.surface,
                 unfocusedBorderColor = AdminBorder,
                 focusedBorderColor = AdminTeal
             ),
@@ -1603,7 +1924,7 @@ private fun DurationDiscountRow(
             Text(impressionsText, style = MaterialTheme.typography.bodySmall, color = AdminHeading, modifier = Modifier.weight(1f))
         }
     }
-    HorizontalDivider(thickness = 0.6.dp, color = Color(0xFFEDF3F0))
+    HorizontalDivider(thickness = 0.6.dp, color = MaterialTheme.colorScheme.outlineVariant)
 }
 
 @Composable
@@ -1627,7 +1948,7 @@ private fun AdminMenuRow(
             modifier = Modifier
                 .size(40.dp)
                 .clip(RoundedCornerShape(11.dp))
-                .background(iconBg),
+                .background(iconTint.copy(alpha = 0.14f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(imageVector = icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(21.dp))
@@ -1648,7 +1969,7 @@ private fun AdminQueueSectionCard(
 ) {
     Surface(
         shape = RoundedCornerShape(16.dp),
-        color = Color.White,
+        color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, AdminBorder),
         modifier = Modifier.fillMaxWidth()
     ) {

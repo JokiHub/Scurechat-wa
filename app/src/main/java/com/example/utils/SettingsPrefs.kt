@@ -255,17 +255,10 @@ data class AppSettings(
     // Obrolan
     val enterToSend: Boolean = true,
     val fontSizeLabel: String = "Sedang (Standar)",
-<<<<<<< HEAD
     // Keamanan (PIN & sidik jari hanya berlaku saat kirim gift dan penarikan)
     val biometricEnabled: Boolean = true,
     val biometricOnOpen: Boolean = false,
     val biometricOnCiphertext: Boolean = false,
-=======
-    // Keamanan (dapat aktif bersamaan: sidik jari & PIN)
-    val biometricEnabled: Boolean = true,
-    val biometricOnOpen: Boolean = true,
-    val biometricOnCiphertext: Boolean = true,
->>>>>>> 3e7862e732fd9744034ea8b172b29d49e7de83bb
     val pinEnabled: Boolean = true,
     val pinOnOpen: Boolean = false,
     val pinOnCiphertext: Boolean = false,
@@ -381,13 +374,8 @@ object SettingsPrefs {
             enterToSend = p.getBoolean(KEY_ENTER_SEND, true),
             fontSizeLabel = p.getString(KEY_FONT_SIZE, "Sedang (Standar)") ?: "Sedang (Standar)",
             biometricEnabled = p.getBoolean(KEY_BIO_ENABLED, true),
-<<<<<<< HEAD
             biometricOnOpen = false,
             biometricOnCiphertext = false,
-=======
-            biometricOnOpen = p.getBoolean(KEY_BIO_OPEN, true),
-            biometricOnCiphertext = p.getBoolean(KEY_BIO_CIPHER, true),
->>>>>>> 3e7862e732fd9744034ea8b172b29d49e7de83bb
             pinEnabled = p.getBoolean(KEY_PIN_ENABLED, true),
             pinOnOpen = false,
             pinOnCiphertext = false,

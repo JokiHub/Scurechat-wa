@@ -304,10 +304,11 @@ fun ChatsTab(
                 contentAlignment = Alignment.Center
             ) {
                 // Background soft teal dots & sparkles
+                val primaryAccent = MaterialTheme.colorScheme.primary
                 Canvas(modifier = Modifier.fillMaxSize()) {
                     val w = size.width
                     val h = size.height
-                    val teal = Color(0xFF108B78)
+                    val teal = primaryAccent
                     val dots = listOf(
                         Triple(0.08f, 0.25f, 4.0f),
                         Triple(0.65f, 0.30f, 3.2f),
@@ -341,7 +342,7 @@ fun ChatsTab(
                         Canvas(modifier = Modifier.fillMaxSize()) {
                             val cx = size.width / 2f
                             val cy = size.height / 2f
-                            val ringColor = Color(0xFF108B78).copy(alpha = 0.16f)
+                            val ringColor = primaryAccent.copy(alpha = 0.16f)
 
                             rotate(degrees = 24f + orbitAngle * 0.08f, pivot = Offset(cx, cy)) {
                                 drawOval(
@@ -360,7 +361,7 @@ fun ChatsTab(
                                 )
                             }
                             drawCircle(
-                                color = Color(0xFF108B78).copy(alpha = 0.05f),
+                                color = primaryAccent.copy(alpha = 0.05f),
                                 radius = 56.dp.toPx(),
                                 center = Offset(cx, cy)
                             )
@@ -368,15 +369,15 @@ fun ChatsTab(
 
                         Surface(
                             shape = RoundedCornerShape(22.dp),
-                            color = Color.White,
-                            border = BorderStroke(1.dp, Color(0xFFE5ECE9)),
+                            color = MaterialTheme.colorScheme.surface,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier
                                 .size(78.dp)
                                 .shadow(
                                     elevation = 8.dp,
                                     shape = RoundedCornerShape(22.dp),
-                                    ambientColor = Color(0xFF108B78).copy(alpha = 0.12f),
-                                    spotColor = Color(0xFF108B78).copy(alpha = 0.12f)
+                                    ambientColor = primaryAccent.copy(alpha = 0.12f),
+                                    spotColor = primaryAccent.copy(alpha = 0.12f)
                                 )
                         ) {
                             Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(10.dp)) {
@@ -436,7 +437,7 @@ fun ChatsTab(
                         elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = Color.White
+                            contentColor = MaterialTheme.colorScheme.onPrimary
                         ),
                         contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp)
                     ) {
@@ -574,7 +575,7 @@ fun ChatsTab(
                                             text = unreadCount.coerceAtMost(99).toString(),
                                             style = MaterialTheme.typography.labelSmall,
                                             fontWeight = FontWeight.Bold,
-                                            color = Color.White
+                                            color = MaterialTheme.colorScheme.onPrimary
                                         )
                                     }
                                 }

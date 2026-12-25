@@ -164,8 +164,8 @@ fun SettingsTab(
             Column(modifier = Modifier.fillMaxWidth()) {
                 SettingsMenuRow(
                     icon = Icons.Outlined.PersonOutline,
-                    iconTint = Color(0xFF00897B),
-                    iconBg = Color(0xFFE0F2F1),
+                    iconTint = MaterialTheme.colorScheme.primary,
+                    iconBg = MaterialTheme.colorScheme.primaryContainer,
                     title = "Profil & Akun",
                     subtitle = "@${profile.username}",
                     onClick = { activeDialog = SettingsDialogType.EDIT_PROFILE }
@@ -175,7 +175,7 @@ fun SettingsTab(
                 SettingsMenuRow(
                     icon = Icons.Outlined.Notifications,
                     iconTint = Color(0xFF2563EB),
-                    iconBg = Color(0xFFE8F0FE),
+                    iconBg = Color(0xFF2563EB).copy(alpha = 0.14f),
                     title = "Notifikasi & Mode Senyap",
                     subtitle = if (settings.silentMode) "Mode senyap global aktif" else "Notifikasi aktif",
                     onClick = { activeDialog = SettingsDialogType.NOTIFICATIONS }
@@ -185,7 +185,7 @@ fun SettingsTab(
                 SettingsMenuRow(
                     icon = Icons.Outlined.MusicNote,
                     iconTint = Color(0xFFE11D48),
-                    iconBg = Color(0xFFFCE7F3),
+                    iconBg = Color(0xFFE11D48).copy(alpha = 0.14f),
                     title = "Nada Dering Pribadi (RBT)",
                     subtitle = if (settings.rbtEnabled && settings.rbtTitle.isNotBlank()) settings.rbtTitle else if (settings.rbtEnabled) "Aktif" else "Nonaktif",
                     onClick = { activeDialog = SettingsDialogType.RINGTONE }
@@ -194,8 +194,8 @@ fun SettingsTab(
 
                 SettingsMenuRow(
                     icon = Icons.Outlined.ChatBubbleOutline,
-                    iconTint = Color(0xFF16A34A),
-                    iconBg = Color(0xFFDCFCE7),
+                    iconTint = MaterialTheme.colorScheme.primary,
+                    iconBg = MaterialTheme.colorScheme.primaryContainer,
                     title = "Obrolan",
                     subtitle = "Ukuran teks: ${settings.fontSizeLabel}",
                     onClick = { activeDialog = SettingsDialogType.CHAT }
@@ -205,7 +205,7 @@ fun SettingsTab(
                 SettingsMenuRow(
                     icon = Icons.Outlined.Shield,
                     iconTint = Color(0xFFD97706),
-                    iconBg = Color(0xFFFEF3C7),
+                    iconBg = Color(0xFFD97706).copy(alpha = 0.14f),
                     title = "Keamanan & Akun Google",
                     subtitle = buildString {
                         append(
@@ -225,7 +225,7 @@ fun SettingsTab(
                 SettingsMenuRow(
                     icon = Icons.Outlined.Palette,
                     iconTint = Color(0xFF9333EA),
-                    iconBg = Color(0xFFF3E8FF),
+                    iconBg = Color(0xFF9333EA).copy(alpha = 0.14f),
                     title = "Tema & Tampilan Chat",
                     subtitle = "${activePreset.name} • ${settings.chatPattern}",
                     onClick = { activeDialog = SettingsDialogType.THEME }
@@ -234,8 +234,8 @@ fun SettingsTab(
 
                 SettingsMenuRow(
                     icon = Icons.Outlined.Storage,
-                    iconTint = Color(0xFF475569),
-                    iconBg = Color(0xFFF1F5F9),
+                    iconTint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    iconBg = MaterialTheme.colorScheme.surfaceVariant,
                     title = "Cadangkan",
                     subtitle = if (settings.driveBackupEnabled && settings.googleLinked) {
                         "Google Drive • ${settings.lastBackupDate}"

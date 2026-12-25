@@ -6,6 +6,7 @@ import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import com.example.utils.ChatThemePreset
 import com.example.utils.SettingsPrefs
 
@@ -24,6 +25,7 @@ private val DarkColorScheme = darkColorScheme(
     onSurface = DarkTextPrimary,
     surfaceVariant = DarkSurfaceElevated,
     onSurfaceVariant = DarkTextSecondary,
+    outline = DarkOutline,
     outlineVariant = DarkOutline
 )
 
@@ -53,15 +55,28 @@ fun SecureChatTheme(
     content: @Composable () -> Unit,
 ) {
     val useDark = darkTheme || themePreset.isDark
+    val presetPrimary = Color(themePreset.primaryHex)
+    val onPrimaryContrast = if (presetPrimary.luminance() > 0.5f) DarkBackground else Color.White
+
     val colorScheme = if (useDark) {
+        val presetContainer = if (themePreset.isDark) Color(themePreset.primaryContainerHex) else presetPrimary.copy(alpha = 0.24f)
+        val presetOnContainer = if (themePreset.isDark) Color(themePreset.onPrimaryContainerHex) else DarkTextPrimary
         DarkColorScheme.copy(
-            primary = Color(themePreset.primaryHex),
-            primaryContainer = Color(themePreset.primaryContainerHex),
-            onPrimaryContainer = Color(themePreset.onPrimaryContainerHex)
+            primary = presetPrimary,
+            onPrimary = onPrimaryContrast,
+            secondary = presetPrimary,
+            onSecondary = onPrimaryContrast,
+            primaryContainer = presetContainer,
+            onPrimaryContainer = presetOnContainer,
+            background = if (themePreset.isDark) Color(themePreset.backgroundHex) else DarkBackground,
+            surface = if (themePreset.isDark) Color(themePreset.surfaceHex) else DarkSurface
         )
     } else {
         LightColorScheme.copy(
-            primary = Color(themePreset.primaryHex),
+            primary = presetPrimary,
+            onPrimary = onPrimaryContrast,
+            secondary = presetPrimary,
+            onSecondary = onPrimaryContrast,
             primaryContainer = Color(themePreset.primaryContainerHex),
             onPrimaryContainer = Color(themePreset.onPrimaryContainerHex),
             background = Color(themePreset.backgroundHex),

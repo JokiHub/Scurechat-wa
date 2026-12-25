@@ -221,3 +221,104 @@ test("Owner can manage contacts, encrypted messages, statuses, and calls", async
       })
   );
 });
+
+test("Only verified primary admin jokihub.ai@gmail.com can manage admin assistants", async () => {
+  const unauthDb = testEnv.unauthenticatedContext().firestore();
+  const primaryDb = testEnv
+    .authenticatedContext("primary_admin_uid", {
+      email: "jokihub.ai@gmail.com",
+      email_verified: true,
+    })
+    .firestore();
+  const assistantDb = testEnv
+    .authenticatedContext("assistant_uid", {
+      email: "asisten@example.com",
+      email_verified: true,
+    })
+    .firestore();
+  const regularDb = testEnv
+    .authenticatedContext(BOB_UID, {
+      email: "bob@example.com",
+      email_verified: true,
+    })
+    .firestore();
+  const unverifiedPrimaryDb = testEnv
+    .authenticatedContext("fake_primary_uid", {
+      email: "jokihub.ai@gmail.com",
+      email_verified: false,
+    })
+    .firestore();
+  const now = new Date(Date.now() - 2000);
+
+  // Unauthenticated cannot read or write adminRoles
+  await assertFails(unauthDb.collection("appConfig").doc("adminRoles").get());
+
+  // Regular user cannot create/update adminRoles
+  await assertFails(
+    regularDb.collection("appConfig").doc("adminRoles").set({
+      primaryAdminEmail: "jokihub.ai@gmail.com",
+      assistantEmails: ["bob@example.com"],
+      updatedBy: BOB_UID,
+      updatedAt: now,
+    })
+  );
+
+  // Unverified email spoofing primary admin is denied
+  await assertFails(
+    unverifiedPrimaryDb.collection("appConfig").doc("adminRoles").set({
+      primaryAdminEmail: "jokihub.ai@gmail.com",
+      assistantEmails: ["bob@example.com"],
+      updatedBy: "fake_primary_uid",
+      updatedAt: now,
+    })
+  );
+
+  // Primary admin cannot change primaryAdminEmail to another address
+  await assertFails(
+    primaryDb.collection("appConfig").doc("adminRoles").set({
+      primaryAdminEmail: "other@example.com",
+      assistantEmails: ["asisten@example.com"],
+      updatedBy: "primary_admin_uid",
+      updatedAt: now,
+    })
+  );
+
+  // Verified primary admin can add an assistant
+  await assertSucceeds(
+    primaryDb.collection("appConfig").doc("adminRoles").set({
+      primaryAdminEmail: "jokihub.ai@gmail.com",
+      assistantEmails: ["asisten@example.com"],
+      updatedBy: "primary_admin_uid",
+      updatedAt: now,
+    })
+  );
+
+  // Signed-in users can read adminRoles to resolve access
+  await assertSucceeds(assistantDb.collection("appConfig").doc("adminRoles").get());
+  await assertSucceeds(regularDb.collection("appConfig").doc("adminRoles").get());
+
+  // List query is denied
+  await assertFails(regularDb.collection("appConfig").get());
+
+  // Assistant cannot escalate or edit assistants list
+  await assertFails(
+    assistantDb.collection("appConfig").doc("adminRoles").update({
+      primaryAdminEmail: "jokihub.ai@gmail.com",
+      assistantEmails: ["asisten@example.com", "friend@example.com"],
+      updatedBy: "assistant_uid",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+
+  // Primary admin can remove assistant and cannot delete the doc
+  await assertSucceeds(
+    primaryDb.collection("appConfig").doc("adminRoles").update({
+      primaryAdminEmail: "jokihub.ai@gmail.com",
+      assistantEmails: [],
+      updatedBy: "primary_admin_uid",
+      updatedAt: new Date(Date.now() - 1000),
+    })
+  );
+  await assertFails(primaryDb.collection("appConfig").doc("adminRoles").delete());
+});
+

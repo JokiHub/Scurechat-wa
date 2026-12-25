@@ -37,6 +37,30 @@ service cloud.firestore {
         request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants;
     }
 
+    function isPrimaryAdmin() {
+      return isSignedIn() &&
+        request.auth.token.email is string &&
+        request.auth.token.email.lower() == 'jokihub.ai@gmail.com' &&
+        request.auth.token.email_verified == true;
+    }
+
+    function isAdminAssistant() {
+      return isSignedIn() &&
+        request.auth.token.email is string &&
+        request.auth.token.email_verified == true &&
+        exists(/databases/$(database)/documents/appConfig/adminRoles) &&
+        request.auth.token.email.lower() in get(/databases/$(database)/documents/appConfig/adminRoles).data.assistantEmails;
+    }
+
+    function isValidAdminRoles(data) {
+      return data.primaryAdminEmail is string &&
+        data.primaryAdminEmail == 'jokihub.ai@gmail.com' &&
+        data.assistantEmails is list &&
+        data.assistantEmails.size() <= 50 &&
+        data.updatedBy is string && data.updatedBy.size() >= 1 && data.updatedBy.size() <= 128 &&
+        isValidTimestamp(data.updatedAt);
+    }
+
     function isValidUserProfile(data) {
       return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
@@ -143,6 +167,29 @@ service cloud.firestore {
         data.video is bool &&
         data.duration is string && data.duration.size() <= 20 &&
         isValidTimestamp(data.createdAt);
+    }
+
+    // Role-based admin config: jokihub.ai@gmail.com is the sole primary admin who can manage assistants
+    match /appConfig/{docId} {
+      allow get: if isSignedIn() && docId == 'adminRoles';
+      allow list: if false;
+
+      allow create: if docId == 'adminRoles' &&
+        isPrimaryAdmin() &&
+        incoming().keys().hasAll(['primaryAdminEmail', 'assistantEmails', 'updatedBy', 'updatedAt']) &&
+        incoming().keys().hasOnly(['primaryAdminEmail', 'assistantEmails', 'updatedBy', 'updatedAt']) &&
+        incoming().updatedBy == request.auth.uid &&
+        isValidAdminRoles(incoming());
+
+      allow update: if docId == 'adminRoles' &&
+        isPrimaryAdmin() &&
+        incoming().keys().hasAll(['primaryAdminEmail', 'assistantEmails', 'updatedBy', 'updatedAt']) &&
+        incoming().keys().hasOnly(['primaryAdminEmail', 'assistantEmails', 'updatedBy', 'updatedAt']) &&
+        incoming().primaryAdminEmail == existing().primaryAdminEmail &&
+        incoming().updatedBy == request.auth.uid &&
+        isValidAdminRoles(incoming());
+
+      allow delete: if false;
     }
 
     // Minimal searchable account directory (no raw email / full phone PII leaked)

@@ -51,6 +51,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontFamily
@@ -91,12 +92,14 @@ fun ChatDetailScreen(
         SettingsPrefs.getPreset(appSettings.themePresetId)
     }
 
-    val bubbleOutColor = Color(activePreset.bubbleOutHex)
-    val bubbleOutTextColor = Color(activePreset.bubbleOutTextHex)
-    val bubbleInColor = Color(activePreset.surfaceHex)
-    val bubbleInTextColor = if (activePreset.isDark) Color(0xFFE9EDEF) else Color(0xFF111B21)
-    val chatBgColor = Color(activePreset.backgroundHex)
-    val patternDotColor = if (activePreset.isDark) Color.White.copy(alpha = 0.05f) else Color.Black.copy(alpha = 0.055f)
+    val isDarkTheme = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val usePresetColors = activePreset.isDark == isDarkTheme
+    val bubbleOutColor = if (usePresetColors) Color(activePreset.bubbleOutHex) else MaterialTheme.colorScheme.primaryContainer
+    val bubbleOutTextColor = if (usePresetColors) Color(activePreset.bubbleOutTextHex) else MaterialTheme.colorScheme.onPrimaryContainer
+    val bubbleInColor = if (usePresetColors) Color(activePreset.surfaceHex) else MaterialTheme.colorScheme.surfaceVariant
+    val bubbleInTextColor = MaterialTheme.colorScheme.onSurface
+    val chatBgColor = if (usePresetColors) Color(activePreset.backgroundHex) else MaterialTheme.colorScheme.background
+    val patternDotColor = if (isDarkTheme) Color.White.copy(alpha = 0.055f) else Color.Black.copy(alpha = 0.055f)
 
     val messageFontSize = when (appSettings.fontSizeLabel) {
         "Kecil" -> 12.5.sp
