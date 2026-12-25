@@ -63,19 +63,25 @@ private fun contactInitials(name: String): String {
 @Composable
 fun CallScreen(
     contact: ContactEntity,
-    onEndCall: () -> Unit,
+    onEndCall: (duration: String) -> Unit,
     initialIncoming: Boolean = false,
     isVideoCall: Boolean = false,
+    signalStatus: String = "ringing",
+    isRealRemote: Boolean = false,
+    onAcceptCall: () -> Unit = {},
+    onDeclineCall: () -> Unit = {},
     onMinimize: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     var settings by remember { mutableStateOf(SettingsPrefs.loadSettings(context)) }
-    var isIncomingRinging by remember { mutableStateOf(initialIncoming) }
+    var isIncomingRinging by remember(initialIncoming, signalStatus) {
+        mutableStateOf(initialIncoming && signalStatus == "ringing")
+    }
     var isSpeakerOn by remember { mutableStateOf(true) }
     var isMuted by remember { mutableStateOf(false) }
     var isVideoEnabled by remember { mutableStateOf(isVideoCall) }
     var elapsedSeconds by remember { mutableStateOf(0) }
-    var isConnected by remember { mutableStateOf(!initialIncoming && false) }
+    var isConnected by remember(signalStatus) { mutableStateOf(signalStatus == "accepted") }
     var swipeOffsetX by remember { mutableStateOf(0f) }
     var showThemePicker by remember { mutableStateOf(false) }
 
@@ -115,12 +121,8 @@ fun CallScreen(
         }
     }
 
-    LaunchedEffect(isIncomingRinging) {
-        if (!isIncomingRinging) {
-            if (!isConnected) {
-                delay(3000L)
-                isConnected = true
-            }
+    LaunchedEffect(isConnected) {
+        if (isConnected) {
             while (true) {
                 delay(1000L)
                 elapsedSeconds++
@@ -129,6 +131,12 @@ fun CallScreen(
     }
 
     val durationText = String.format("%02d:%02d", elapsedSeconds / 60, elapsedSeconds % 60)
+    val statusDisplayText = when {
+        isConnected -> durationText
+        signalStatus == "local_only" -> "Akun belum terdaftar (Lokal)"
+        isRealRemote && signalStatus == "ringing" -> "Berdering di tujuan..."
+        else -> "Memanggil..."
+    }
 
     val infiniteTransition = rememberInfiniteTransition(label = "call_anim")
     val driftProgress by infiniteTransition.animateFloat(
@@ -185,12 +193,13 @@ fun CallScreen(
                     swipeOffsetX = 0f
                     isIncomingRinging = false
                     isConnected = true
+                    onAcceptCall()
                 },
                 onDecline = {
                     SoundAndNotificationManager.stopCallAudio()
                     SoundAndNotificationManager.cancelIncomingCallNotification(context)
                     swipeOffsetX = 0f
-                    onEndCall()
+                    onDeclineCall()
                 },
                 onOpenThemePicker = { showThemePicker = true }
             )
@@ -198,7 +207,7 @@ fun CallScreen(
             OutgoingActiveCallContent(
                 contact = contact,
                 theme = activeTheme,
-                statusText = if (isConnected) durationText else "Memanggil...",
+                statusText = statusDisplayText,
                 pulseScale = pulseScale,
                 isSpeakerOn = isSpeakerOn,
                 isVideoEnabled = isVideoEnabled,
@@ -206,8 +215,8 @@ fun CallScreen(
                 onToggleSpeaker = { isSpeakerOn = !isSpeakerOn },
                 onToggleVideo = { isVideoEnabled = !isVideoEnabled },
                 onToggleMute = { isMuted = !isMuted },
-                onEndCall = onEndCall,
-                onMinimize = { onMinimize?.invoke() ?: onEndCall() },
+                onEndCall = { onEndCall(durationText) },
+                onMinimize = { onMinimize?.invoke() ?: onEndCall(durationText) },
                 onOpenThemePicker = { showThemePicker = true }
             )
         }
