@@ -87,6 +87,13 @@ class MainActivity : ComponentActivity() {
             var currentSettings by remember { mutableStateOf(SettingsPrefs.loadSettings(context)) }
             var themeMode by remember { mutableStateOf(currentSettings.themeMode) }
             var themePresetId by remember { mutableStateOf(currentSettings.themePresetId) }
+<<<<<<< HEAD
+=======
+
+            val needsAppLock = (currentSettings.pinEnabled && currentSettings.pinOnOpen) ||
+                (currentSettings.biometricEnabled && currentSettings.biometricOnOpen)
+            var isUnlocked by remember { mutableStateOf(!needsAppLock) }
+>>>>>>> 3e7862e732fd9744034ea8b172b29d49e7de83bb
 
             val lifecycleOwner = LocalLifecycleOwner.current
             DisposableEffect(lifecycleOwner) {
@@ -118,10 +125,25 @@ class MainActivity : ComponentActivity() {
                                 pendingDisplayName = displayName
                                 pendingBio = bio
                                 currentUser = Firebase.auth.currentUser
+<<<<<<< HEAD
                                 currentSettings = SettingsPrefs.loadSettings(context)
                             }
                         )
                     }
+=======
+                                val latest = SettingsPrefs.loadSettings(context)
+                                currentSettings = latest
+                                isUnlocked = false
+                            }
+                        )
+                    }
+                    !isUnlocked -> {
+                        AppLockScreen(
+                            settings = currentSettings,
+                            onUnlocked = { isUnlocked = true }
+                        )
+                    }
+>>>>>>> 3e7862e732fd9744034ea8b172b29d49e7de83bb
                     else -> {
                         key(uid) {
                             val chatViewModel: ChatViewModel = viewModel(
@@ -242,6 +264,10 @@ class MainActivity : ComponentActivity() {
                                                 scope = scope,
                                                 onSignOutComplete = {
                                                     currentUser = null
+<<<<<<< HEAD
+=======
+                                                    isUnlocked = false
+>>>>>>> 3e7862e732fd9744034ea8b172b29d49e7de83bb
                                                 }
                                             )
                                         }

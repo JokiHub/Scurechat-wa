@@ -890,7 +890,11 @@ fun SecuritySettingsDialog(
                     }
                 }
                 Text(
+<<<<<<< HEAD
                     text = "Gunakan sensor sidik jari / biometrik perangkat hanya untuk konfirmasi kirim gift dan penarikan saldo. Dapat aktif bersamaan dengan PIN 6 digit.",
+=======
+                    text = "Gunakan sensor sidik jari / biometrik perangkat untuk membuka sesi login, mengirim gift, dan menarik saldo. Dapat aktif bersamaan dengan PIN 6 digit.",
+>>>>>>> 3e7862e732fd9744034ea8b172b29d49e7de83bb
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -956,7 +960,11 @@ fun SecuritySettingsDialog(
                     }
                 }
                 Text(
+<<<<<<< HEAD
                     text = "Gunakan PIN 6 digit hanya untuk konfirmasi kirim gift dan penarikan saldo. Dapat aktif bersamaan dengan sidik jari.",
+=======
+                    text = "Gunakan PIN 6 digit untuk melindungi sesi login, kirim gift, dan penarikan saldo. Dapat aktif bersamaan dengan sidik jari.",
+>>>>>>> 3e7862e732fd9744034ea8b172b29d49e7de83bb
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
