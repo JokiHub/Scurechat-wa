@@ -1,8 +1,9 @@
 package com.example.ui.screens
 
+import android.net.Uri
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -12,8 +13,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ChatBubbleOutline
 import androidx.compose.material.icons.outlined.ChevronRight
-import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.MusicNote
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
@@ -27,15 +28,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import coil.compose.AsyncImage
 import com.example.ui.theme.AvatarColors
-import com.example.utils.AppSettings
-import com.example.utils.AppThemeMode
 import com.example.utils.SettingsPrefs
-import com.example.utils.UserProfile
 
 private enum class SettingsDialogType {
     EDIT_PROFILE,
@@ -49,7 +49,7 @@ private enum class SettingsDialogType {
 
 @Composable
 fun SettingsTab(
-    onThemeModeChange: (AppThemeMode) -> Unit = {},
+    onThemePresetChange: (String) -> Unit = {},
     onOpenGroupSettings: () -> Unit = {},
     onOpenPageSettings: () -> Unit = {}
 ) {
@@ -60,6 +60,7 @@ fun SettingsTab(
 
     val avatarColor = AvatarColors[profile.avatarColorIndex.coerceIn(0, AvatarColors.lastIndex)]
     val initial = profile.name.trim().take(1).uppercase().ifEmpty { "S" }
+    val activePreset = SettingsPrefs.getPreset(settings.themePresetId)
 
     Column(
         modifier = Modifier
@@ -99,12 +100,21 @@ fun SettingsTab(
                         .background(avatarColor),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = initial,
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold,
-                        color = Color.White
-                    )
+                    if (!profile.avatarUri.isNullOrBlank()) {
+                        AsyncImage(
+                            model = Uri.parse(profile.avatarUri),
+                            contentDescription = "Foto Profil",
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                    } else {
+                        Text(
+                            text = initial,
+                            style = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
                 }
 
                 Column(
@@ -159,52 +169,40 @@ fun SettingsTab(
                     iconTint = Color(0xFF00897B),
                     iconBg = Color(0xFFE0F2F1),
                     title = "Profil & Akun",
-                    subtitle = profile.name,
+                    subtitle = "@${profile.username}",
                     onClick = { activeDialog = SettingsDialogType.EDIT_PROFILE }
                 )
-                HorizontalDivider(
-                    thickness = 0.7.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
+                HorizontalDivider(thickness = 0.7.dp, color = MaterialTheme.colorScheme.outlineVariant)
 
                 SettingsMenuRow(
                     icon = Icons.Outlined.Notifications,
                     iconTint = Color(0xFF2563EB),
                     iconBg = Color(0xFFE8F0FE),
                     title = "Notifikasi & Mode Senyap",
-                    subtitle = if (settings.silentMode) "Mode senyap aktif" else if (settings.notificationsEnabled) "Aktif" else "Nonaktif",
+                    subtitle = if (settings.silentMode) "Mode senyap global aktif" else "Notifikasi aktif",
                     onClick = { activeDialog = SettingsDialogType.NOTIFICATIONS }
                 )
-                HorizontalDivider(
-                    thickness = 0.7.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
+                HorizontalDivider(thickness = 0.7.dp, color = MaterialTheme.colorScheme.outlineVariant)
 
                 SettingsMenuRow(
                     icon = Icons.Outlined.MusicNote,
                     iconTint = Color(0xFFE11D48),
                     iconBg = Color(0xFFFCE7F3),
                     title = "Nada Dering Pribadi (RBT)",
-                    subtitle = settings.ringtone,
+                    subtitle = if (settings.rbtEnabled && settings.rbtTitle.isNotBlank()) settings.rbtTitle else if (settings.rbtEnabled) "Aktif" else "Nonaktif",
                     onClick = { activeDialog = SettingsDialogType.RINGTONE }
                 )
-                HorizontalDivider(
-                    thickness = 0.7.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
+                HorizontalDivider(thickness = 0.7.dp, color = MaterialTheme.colorScheme.outlineVariant)
 
                 SettingsMenuRow(
                     icon = Icons.Outlined.ChatBubbleOutline,
                     iconTint = Color(0xFF16A34A),
                     iconBg = Color(0xFFDCFCE7),
                     title = "Obrolan",
-                    subtitle = if (settings.readReceipts) "Laporan baca aktif" else "Laporan baca nonaktif",
+                    subtitle = "Ukuran teks: ${settings.fontSizeLabel}",
                     onClick = { activeDialog = SettingsDialogType.CHAT }
                 )
-                HorizontalDivider(
-                    thickness = 0.7.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
+                HorizontalDivider(thickness = 0.7.dp, color = MaterialTheme.colorScheme.outlineVariant)
 
                 SettingsMenuRow(
                     icon = Icons.Outlined.Groups,
@@ -214,10 +212,7 @@ fun SettingsTab(
                     subtitle = "Kelola nama, URL, privasi & banner grup",
                     onClick = onOpenGroupSettings
                 )
-                HorizontalDivider(
-                    thickness = 0.7.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
+                HorizontalDivider(thickness = 0.7.dp, color = MaterialTheme.colorScheme.outlineVariant)
 
                 SettingsMenuRow(
                     icon = Icons.Outlined.Flag,
@@ -227,49 +222,43 @@ fun SettingsTab(
                     subtitle = "Kelola halaman publik, kategori & promosi",
                     onClick = onOpenPageSettings
                 )
-                HorizontalDivider(
-                    thickness = 0.7.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
+                HorizontalDivider(thickness = 0.7.dp, color = MaterialTheme.colorScheme.outlineVariant)
 
                 SettingsMenuRow(
                     icon = Icons.Outlined.Shield,
                     iconTint = Color(0xFFD97706),
                     iconBg = Color(0xFFFEF3C7),
                     title = "Keamanan & Enkripsi Lokal",
-                    subtitle = if (settings.appLockEnabled) "AES-256 • Kunci app aktif" else "AES-256 aktif",
+                    subtitle = when {
+                        settings.biometricEnabled -> "Sidik Jari Aktif • AES-256"
+                        settings.pinEnabled -> "PIN 6 Digit Aktif • AES-256"
+                        else -> "AES-256 Aktif"
+                    },
                     onClick = { activeDialog = SettingsDialogType.SECURITY }
                 )
-                HorizontalDivider(
-                    thickness = 0.7.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
+                HorizontalDivider(thickness = 0.7.dp, color = MaterialTheme.colorScheme.outlineVariant)
 
                 SettingsMenuRow(
                     icon = Icons.Outlined.Palette,
                     iconTint = Color(0xFF9333EA),
                     iconBg = Color(0xFFF3E8FF),
                     title = "Tema & Tampilan Chat",
-                    subtitle = settings.themeMode.label,
+                    subtitle = "${activePreset.name} • ${settings.chatPattern}",
                     onClick = { activeDialog = SettingsDialogType.THEME }
                 )
-                HorizontalDivider(
-                    thickness = 0.7.dp,
-                    color = MaterialTheme.colorScheme.outlineVariant
-                )
+                HorizontalDivider(thickness = 0.7.dp, color = MaterialTheme.colorScheme.outlineVariant)
 
                 SettingsMenuRow(
                     icon = Icons.Outlined.Storage,
                     iconTint = Color(0xFF475569),
                     iconBg = Color(0xFFF1F5F9),
                     title = "Cadangkan",
-                    subtitle = "Room Database lokal (Zero Cloud)",
+                    subtitle = if (settings.autoBackupEnabled) "Otomatis 00.00 • ${settings.lastBackupDate}" else "Manual • ${settings.lastBackupDate}",
                     onClick = { activeDialog = SettingsDialogType.BACKUP }
                 )
             }
         }
 
-        // Subtle Footer Info
         Text(
             text = "SecureChat v1.0.0 • Enkripsi End-to-End Lokal (AES-256)",
             style = MaterialTheme.typography.labelSmall,
@@ -280,241 +269,85 @@ fun SettingsTab(
         )
     }
 
-    // Dialog Handlers
     when (activeDialog) {
         SettingsDialogType.EDIT_PROFILE -> {
-            EditProfileDialog(
+            ProfileAccountDialog(
                 profile = profile,
                 onDismiss = { activeDialog = null },
                 onSave = { updated ->
                     profile = updated
                     SettingsPrefs.saveProfile(context, updated)
+                    Toast.makeText(context, "Profil disimpan", Toast.LENGTH_SHORT).show()
                     activeDialog = null
                 }
             )
         }
         SettingsDialogType.NOTIFICATIONS -> {
-            var notifEnabled by remember { mutableStateOf(settings.notificationsEnabled) }
-            var silentMode by remember { mutableStateOf(settings.silentMode) }
-            AlertDialog(
-                onDismissRequest = { activeDialog = null },
-                title = { Text("Notifikasi & Mode Senyap") },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SettingSwitchRow(
-                            title = "Notifikasi Pesan",
-                            subtitle = "Tampilkan peringatan saat pesan baru masuk",
-                            checked = notifEnabled,
-                            onCheckedChange = { notifEnabled = it }
-                        )
-                        SettingSwitchRow(
-                            title = "Mode Senyap",
-                            subtitle = "Bisukan suara notifikasi dan panggilan lokal",
-                            checked = silentMode,
-                            onCheckedChange = { silentMode = it }
-                        )
-                    }
-                },
-                confirmButton = {
-                    Button(
-                        onClick = {
-                            val updated = settings.copy(
-                                notificationsEnabled = notifEnabled,
-                                silentMode = silentMode
-                            )
-                            settings = updated
-                            SettingsPrefs.saveSettings(context, updated)
-                            activeDialog = null
-                        }
-                    ) {
-                        Text("Simpan")
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { activeDialog = null }) { Text("Batal") }
+            NotificationSettingsDialog(
+                settings = settings,
+                onDismiss = { activeDialog = null },
+                onSave = { updated ->
+                    settings = updated
+                    SettingsPrefs.saveSettings(context, updated)
+                    Toast.makeText(context, "Pengaturan notifikasi disimpan", Toast.LENGTH_SHORT).show()
+                    activeDialog = null
                 }
             )
         }
         SettingsDialogType.RINGTONE -> {
-            val ringtones = listOf("Emerald Chime", "Secure Pulse", "Soft Drop", "Classic Bell", "Hening")
-            var selected by remember { mutableStateOf(settings.ringtone) }
-            AlertDialog(
-                onDismissRequest = { activeDialog = null },
-                title = { Text("Nada Dering Pribadi (RBT)") },
-                text = {
-                    Column {
-                        ringtones.forEach { tone ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { selected = tone }
-                                    .padding(vertical = 8.dp, horizontal = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(
-                                    selected = selected == tone,
-                                    onClick = { selected = tone }
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(tone, style = MaterialTheme.typography.bodyMedium)
-                            }
-                        }
-                    }
-                },
-                confirmButton = {
-                    Button(
-                        onClick = {
-                            val updated = settings.copy(ringtone = selected)
-                            settings = updated
-                            SettingsPrefs.saveSettings(context, updated)
-                            activeDialog = null
-                        }
-                    ) {
-                        Text("Pilih")
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { activeDialog = null }) { Text("Batal") }
+            RbtSettingsDialog(
+                settings = settings,
+                onDismiss = { activeDialog = null },
+                onSave = { updated ->
+                    settings = updated
+                    SettingsPrefs.saveSettings(context, updated)
+                    Toast.makeText(context, "Pengaturan RBT disimpan", Toast.LENGTH_SHORT).show()
+                    activeDialog = null
                 }
             )
         }
         SettingsDialogType.CHAT -> {
-            var enterToSend by remember { mutableStateOf(settings.enterToSend) }
-            var readReceipts by remember { mutableStateOf(settings.readReceipts) }
-            AlertDialog(
-                onDismissRequest = { activeDialog = null },
-                title = { Text("Pengaturan Obrolan") },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        SettingSwitchRow(
-                            title = "Enter untuk Kirim",
-                            subtitle = "Tekan tombol Enter keyboard untuk mengirim pesan",
-                            checked = enterToSend,
-                            onCheckedChange = { enterToSend = it }
-                        )
-                        SettingSwitchRow(
-                            title = "Laporan Baca (Centang Biru)",
-                            subtitle = "Tampilkan status pesan telah dibaca",
-                            checked = readReceipts,
-                            onCheckedChange = { readReceipts = it }
-                        )
-                    }
-                },
-                confirmButton = {
-                    Button(
-                        onClick = {
-                            val updated = settings.copy(
-                                enterToSend = enterToSend,
-                                readReceipts = readReceipts
-                            )
-                            settings = updated
-                            SettingsPrefs.saveSettings(context, updated)
-                            activeDialog = null
-                        }
-                    ) {
-                        Text("Simpan")
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { activeDialog = null }) { Text("Batal") }
+            ChatSettingsDialog(
+                settings = settings,
+                onDismiss = { activeDialog = null },
+                onSave = { updated ->
+                    settings = updated
+                    SettingsPrefs.saveSettings(context, updated)
+                    Toast.makeText(context, "Pengaturan obrolan disimpan", Toast.LENGTH_SHORT).show()
+                    activeDialog = null
                 }
             )
         }
         SettingsDialogType.SECURITY -> {
-            var appLock by remember { mutableStateOf(settings.appLockEnabled) }
-            AlertDialog(
-                onDismissRequest = { activeDialog = null },
-                title = { Text("Keamanan & Enkripsi Lokal") },
-                text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Text(
-                            "Pesan, status, dan panggilan dienkripsi secara lokal menggunakan AES-256 tanpa dikirim ke server cloud pihak ketiga.",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant
-                        )
-                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-                        SettingSwitchRow(
-                            title = "Kunci Aplikasi",
-                            subtitle = "Aktifkan preferensi penguncian lokal saat membuka SecureChat",
-                            checked = appLock,
-                            onCheckedChange = { appLock = it }
-                        )
-                    }
-                },
-                confirmButton = {
-                    Button(
-                        onClick = {
-                            val updated = settings.copy(appLockEnabled = appLock)
-                            settings = updated
-                            SettingsPrefs.saveSettings(context, updated)
-                            activeDialog = null
-                        }
-                    ) {
-                        Text("Simpan")
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { activeDialog = null }) { Text("Tutup") }
+            SecuritySettingsDialog(
+                settings = settings,
+                onDismiss = { activeDialog = null },
+                onSave = { updated ->
+                    settings = updated
+                    SettingsPrefs.saveSettings(context, updated)
                 }
             )
         }
         SettingsDialogType.THEME -> {
-            var selectedTheme by remember { mutableStateOf(settings.themeMode) }
-            AlertDialog(
-                onDismissRequest = { activeDialog = null },
-                title = { Text("Tema & Tampilan Chat") },
-                text = {
-                    Column {
-                        AppThemeMode.entries.forEach { mode ->
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
-                                    .clickable { selectedTheme = mode }
-                                    .padding(vertical = 8.dp, horizontal = 4.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                RadioButton(
-                                    selected = selectedTheme == mode,
-                                    onClick = { selectedTheme = mode }
-                                )
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Text(mode.label, style = MaterialTheme.typography.bodyMedium)
-                            }
-                        }
-                    }
-                },
-                confirmButton = {
-                    Button(
-                        onClick = {
-                            val updated = settings.copy(themeMode = selectedTheme)
-                            settings = updated
-                            SettingsPrefs.saveSettings(context, updated)
-                            onThemeModeChange(selectedTheme)
-                            activeDialog = null
-                        }
-                    ) {
-                        Text("Terapkan")
-                    }
-                },
-                dismissButton = {
-                    TextButton(onClick = { activeDialog = null }) { Text("Batal") }
+            ThemeSettingsDialog(
+                settings = settings,
+                onDismiss = { activeDialog = null },
+                onSave = { updated ->
+                    settings = updated
+                    SettingsPrefs.saveSettings(context, updated)
+                    onThemePresetChange(updated.themePresetId)
+                    Toast.makeText(context, "Tema diterapkan", Toast.LENGTH_SHORT).show()
+                    activeDialog = null
                 }
             )
         }
         SettingsDialogType.BACKUP -> {
-            AlertDialog(
-                onDismissRequest = { activeDialog = null },
-                title = { Text("Cadangkan & Penyimpanan Lokal") },
-                text = {
-                    Text(
-                        "Semua data SecureChat tersimpan eksklusif di Room Database lokal perangkat Anda (Zero Cloud Backup). Demi keamanan maksimal, pencadangan otomatis ke cloud dinonaktifkan.",
-                        style = MaterialTheme.typography.bodyMedium
-                    )
-                },
-                confirmButton = {
-                    TextButton(onClick = { activeDialog = null }) { Text("Mengerti") }
+            BackupSettingsDialog(
+                settings = settings,
+                onDismiss = { activeDialog = null },
+                onUpdateSettings = { updated ->
+                    settings = updated
+                    SettingsPrefs.saveSettings(context, updated)
                 }
             )
         }
@@ -582,141 +415,4 @@ private fun SettingsMenuRow(
             tint = MaterialTheme.colorScheme.onSurfaceVariant
         )
     }
-}
-
-@Composable
-private fun SettingSwitchRow(
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween
-    ) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .padding(end = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(2.dp)
-        ) {
-            Text(title, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.Medium)
-            Text(subtitle, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-        }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
-    }
-}
-
-@Composable
-private fun EditProfileDialog(
-    profile: UserProfile,
-    onDismiss: () -> Unit,
-    onSave: (UserProfile) -> Unit
-) {
-    var name by remember { mutableStateOf(profile.name) }
-    var email by remember { mutableStateOf(profile.email) }
-    var bio by remember { mutableStateOf(profile.bio) }
-    var colorIndex by remember { mutableStateOf(profile.avatarColorIndex.coerceIn(0, AvatarColors.lastIndex)) }
-
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("Edit Profil") },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .size(56.dp)
-                            .clip(CircleShape)
-                            .background(AvatarColors[colorIndex]),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = name.trim().take(1).uppercase().ifEmpty { "S" },
-                            style = MaterialTheme.typography.titleLarge,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
-                        )
-                    }
-                }
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)
-                ) {
-                    AvatarColors.take(6).forEachIndexed { idx, color ->
-                        val isSelected = idx == colorIndex
-                        Box(
-                            modifier = Modifier
-                                .size(26.dp)
-                                .clip(CircleShape)
-                                .background(color)
-                                .then(
-                                    if (isSelected) {
-                                        Modifier.border(2.5.dp, MaterialTheme.colorScheme.onSurface, CircleShape)
-                                    } else {
-                                        Modifier
-                                    }
-                                )
-                                .clickable { colorIndex = idx }
-                        )
-                    }
-                }
-
-                OutlinedTextField(
-                    value = name,
-                    onValueChange = { name = it },
-                    label = { Text("Nama Profil") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = email,
-                    onValueChange = { email = it },
-                    label = { Text("Email / ID Lokal") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                OutlinedTextField(
-                    value = bio,
-                    onValueChange = { bio = it },
-                    label = { Text("Info / Status") },
-                    maxLines = 2,
-                    shape = RoundedCornerShape(12.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            }
-        },
-        confirmButton = {
-            Button(
-                onClick = {
-                    val safeName = name.trim().ifEmpty { "Pengguna SecureChat" }
-                    onSave(
-                        UserProfile(
-                            name = safeName,
-                            email = email.trim().ifEmpty { "pengguna@securechat.local" },
-                            bio = bio.trim().ifEmpty { "Halo! Saya menggunakan SecureChat." },
-                            avatarColorIndex = colorIndex
-                        )
-                    )
-                }
-            ) {
-                Text("Simpan")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Batal") }
-        }
-    )
 }

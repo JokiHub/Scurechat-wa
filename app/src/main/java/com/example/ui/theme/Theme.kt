@@ -1,14 +1,13 @@
 package com.example.ui.theme
 
-import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.dynamicDarkColorScheme
-import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import com.example.utils.ChatThemePreset
+import com.example.utils.SettingsPrefs
 
 private val DarkColorScheme = darkColorScheme(
     primary = WhatsAppGreen,
@@ -49,18 +48,25 @@ private val LightColorScheme = lightColorScheme(
 @Composable
 fun SecureChatTheme(
     darkTheme: Boolean = isSystemInDarkTheme(),
-    dynamicColor: Boolean = false,
+    themePreset: ChatThemePreset = SettingsPrefs.getPreset("emerald"),
     content: @Composable () -> Unit,
 ) {
-    val colorScheme =
-        when {
-            dynamicColor && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S -> {
-                val context = LocalContext.current
-                if (darkTheme) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-            }
-            darkTheme -> DarkColorScheme
-            else -> LightColorScheme
-        }
+    val useDark = darkTheme || themePreset.isDark
+    val colorScheme = if (useDark) {
+        DarkColorScheme.copy(
+            primary = Color(themePreset.primaryHex),
+            primaryContainer = Color(themePreset.primaryContainerHex),
+            onPrimaryContainer = Color(themePreset.onPrimaryContainerHex)
+        )
+    } else {
+        LightColorScheme.copy(
+            primary = Color(themePreset.primaryHex),
+            primaryContainer = Color(themePreset.primaryContainerHex),
+            onPrimaryContainer = Color(themePreset.onPrimaryContainerHex),
+            background = Color(themePreset.backgroundHex),
+            surface = Color(themePreset.surfaceHex)
+        )
+    }
 
     MaterialTheme(
         colorScheme = colorScheme,
@@ -76,5 +82,5 @@ fun MyApplicationTheme(
     dynamicColor: Boolean = false,
     content: @Composable () -> Unit,
 ) {
-    SecureChatTheme(darkTheme = darkTheme, dynamicColor = dynamicColor, content = content)
+    SecureChatTheme(darkTheme = darkTheme, content = content)
 }

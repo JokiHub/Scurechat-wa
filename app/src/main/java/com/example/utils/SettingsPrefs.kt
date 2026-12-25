@@ -2,6 +2,12 @@ package com.example.utils
 
 import android.content.Context
 import android.content.SharedPreferences
+import org.json.JSONArray
+import org.json.JSONObject
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+import java.util.UUID
 
 enum class AppThemeMode(val label: String) {
     SYSTEM("Ikuti Sistem"),
@@ -9,38 +15,237 @@ enum class AppThemeMode(val label: String) {
     DARK("Gelap")
 }
 
+data class ChatThemePreset(
+    val id: String,
+    val name: String,
+    val description: String,
+    val isDark: Boolean,
+    val primaryHex: Long,
+    val primaryContainerHex: Long,
+    val onPrimaryContainerHex: Long,
+    val bubbleOutHex: Long,
+    val bubbleOutTextHex: Long,
+    val backgroundHex: Long,
+    val surfaceHex: Long
+)
+
+val ChatThemePresets: List<ChatThemePreset> = listOf(
+    ChatThemePreset(
+        id = "emerald",
+        name = "Emerald Segar",
+        description = "Hijau toska lembut bawaan SecureChat",
+        isDark = false,
+        primaryHex = 0xFF00897B,
+        primaryContainerHex = 0xFFD7F7EC,
+        onPrimaryContainerHex = 0xFF004D3D,
+        bubbleOutHex = 0xFFD9FDD3,
+        bubbleOutTextHex = 0xFF0B3B34,
+        backgroundHex = 0xFFF4F6F8,
+        surfaceHex = 0xFFFFFFFF
+    ),
+    ChatThemePreset(
+        id = "ocean",
+        name = "Biru Samudra",
+        description = "Segar dan modern bernuansa laut",
+        isDark = false,
+        primaryHex = 0xFF0284C7,
+        primaryContainerHex = 0xFFE0F2FE,
+        onPrimaryContainerHex = 0xFF075985,
+        bubbleOutHex = 0xFFBAE6FD,
+        bubbleOutTextHex = 0xFF0C4A6E,
+        backgroundHex = 0xFFF0F7FB,
+        surfaceHex = 0xFFFFFFFF
+    ),
+    ChatThemePreset(
+        id = "sunset",
+        name = "Senja Hangat",
+        description = "Koral dan oranye senja yang akrab",
+        isDark = false,
+        primaryHex = 0xFFEA580C,
+        primaryContainerHex = 0xFFFFEDD5,
+        onPrimaryContainerHex = 0xFF9A3412,
+        bubbleOutHex = 0xFFFED7AA,
+        bubbleOutTextHex = 0xFF7C2D12,
+        backgroundHex = 0xFFFFF8F1,
+        surfaceHex = 0xFFFFFFFF
+    ),
+    ChatThemePreset(
+        id = "lavender",
+        name = "Lavender Tenang",
+        description = "Ungu pastel lembut dan elegan",
+        isDark = false,
+        primaryHex = 0xFF7C3AED,
+        primaryContainerHex = 0xFFEDE9FE,
+        onPrimaryContainerHex = 0xFF5B21B6,
+        bubbleOutHex = 0xFFDDD6FE,
+        bubbleOutTextHex = 0xFF4C1D95,
+        backgroundHex = 0xFFF7F5FF,
+        surfaceHex = 0xFFFFFFFF
+    ),
+    ChatThemePreset(
+        id = "sakura",
+        name = "Sakura Pastel",
+        description = "Merah muda manis dan ceria",
+        isDark = false,
+        primaryHex = 0xFFDB2777,
+        primaryContainerHex = 0xFFFCE7F3,
+        onPrimaryContainerHex = 0xFF9D174D,
+        bubbleOutHex = 0xFFFBCFE8,
+        bubbleOutTextHex = 0xFF831843,
+        backgroundHex = 0xFFFFF5F9,
+        surfaceHex = 0xFFFFFFFF
+    ),
+    ChatThemePreset(
+        id = "midnight",
+        name = "Malam Gelap",
+        description = "Gelap nyaman di mata saat malam",
+        isDark = true,
+        primaryHex = 0xFF25D366,
+        primaryContainerHex = 0xFF0F3D33,
+        onPrimaryContainerHex = 0xFF7FFFD4,
+        bubbleOutHex = 0xFF005C4B,
+        bubbleOutTextHex = 0xFFE9EDEF,
+        backgroundHex = 0xFF0B141A,
+        surfaceHex = 0xFF111B21
+    ),
+    ChatThemePreset(
+        id = "pine",
+        name = "Hutan Pinus",
+        description = "Hijau alam tenang dan sejuk",
+        isDark = false,
+        primaryHex = 0xFF15803D,
+        primaryContainerHex = 0xFFDCFCE7,
+        onPrimaryContainerHex = 0xFF14532D,
+        bubbleOutHex = 0xFFBBF7D0,
+        bubbleOutTextHex = 0xFF14532D,
+        backgroundHex = 0xFFF2FBF4,
+        surfaceHex = 0xFFFFFFFF
+    ),
+    ChatThemePreset(
+        id = "mocha",
+        name = "Kopi Mocha",
+        description = "Nuansa krem cokelat klasik hangat",
+        isDark = false,
+        primaryHex = 0xFF78350F,
+        primaryContainerHex = 0xFFF5EBE0,
+        onPrimaryContainerHex = 0xFF451A03,
+        bubbleOutHex = 0xFFE6CCB2,
+        bubbleOutTextHex = 0xFF3E2723,
+        backgroundHex = 0xFFFAF6F1,
+        surfaceHex = 0xFFFFFFFF
+    ),
+    ChatThemePreset(
+        id = "amber",
+        name = "Emas Amber",
+        description = "Kuning madu cerah penuh energi",
+        isDark = false,
+        primaryHex = 0xFFD97706,
+        primaryContainerHex = 0xFFFEF3C7,
+        onPrimaryContainerHex = 0xFF78350F,
+        bubbleOutHex = 0xFFFDE68A,
+        bubbleOutTextHex = 0xFF78350F,
+        backgroundHex = 0xFFFFFBEB,
+        surfaceHex = 0xFFFFFFFF
+    ),
+    ChatThemePreset(
+        id = "minimal",
+        name = "Abu Minimalis",
+        description = "Monokrom bersih dan fokus",
+        isDark = false,
+        primaryHex = 0xFF334155,
+        primaryContainerHex = 0xFFE2E8F0,
+        onPrimaryContainerHex = 0xFF0F172A,
+        bubbleOutHex = 0xFFCBD5E1,
+        bubbleOutTextHex = 0xFF0F172A,
+        backgroundHex = 0xFFF8FAFC,
+        surfaceHex = 0xFFFFFFFF
+    )
+)
+
 data class UserProfile(
     val name: String = "Pengguna SecureChat",
+    val username: String = "pengguna-securechat",
     val email: String = "pengguna@securechat.local",
+    val phone: String = "+62812...",
     val bio: String = "Halo! Saya menggunakan SecureChat.",
+    val avatarUri: String? = null,
     val avatarColorIndex: Int = 4
 )
 
 data class AppSettings(
-    val notificationsEnabled: Boolean = true,
+    // Notifikasi
+    val notifyPrivateMessages: Boolean = true,
+    val notifyGroupMessages: Boolean = true,
+    val notifyCalls: Boolean = true,
     val silentMode: Boolean = false,
-    val ringtone: String = "Emerald Chime",
+    // RBT
+    val rbtEnabled: Boolean = false,
+    val rbtUri: String? = null,
+    val rbtTitle: String = "",
+    // Obrolan
     val enterToSend: Boolean = true,
-    val readReceipts: Boolean = true,
-    val appLockEnabled: Boolean = false,
-    val themeMode: AppThemeMode = AppThemeMode.SYSTEM
+    val fontSizeLabel: String = "Sedang (Standar)",
+    // Keamanan (mutually exclusive: biometric OR pin)
+    val biometricEnabled: Boolean = false,
+    val biometricOnOpen: Boolean = true,
+    val biometricOnCiphertext: Boolean = true,
+    val pinEnabled: Boolean = true,
+    val pinOnOpen: Boolean = true,
+    val pinOnCiphertext: Boolean = true,
+    val pinCode: String = "123456",
+    // Tema & Tampilan
+    val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
+    val themePresetId: String = "emerald",
+    val chatPattern: String = "Titik-titik",
+    // Cadangkan
+    val autoBackupEnabled: Boolean = true,
+    val lastBackupDate: String = "2026-12-25"
+)
+
+data class BackupRecord(
+    val id: String = UUID.randomUUID().toString(),
+    val title: String,
+    val details: String
 )
 
 object SettingsPrefs {
     private const val PREF_NAME = "securechat_settings"
 
     private const val KEY_NAME = "profile_name"
+    private const val KEY_USERNAME = "profile_username"
     private const val KEY_EMAIL = "profile_email"
+    private const val KEY_PHONE = "profile_phone"
     private const val KEY_BIO = "profile_bio"
+    private const val KEY_AVATAR_URI = "profile_avatar_uri"
     private const val KEY_AVATAR_COLOR = "profile_avatar_color"
 
-    private const val KEY_NOTIF = "notif_enabled"
+    private const val KEY_NOTIFY_PRIVATE = "notify_private"
+    private const val KEY_NOTIFY_GROUP = "notify_group"
+    private const val KEY_NOTIFY_CALLS = "notify_calls"
     private const val KEY_SILENT = "silent_mode"
-    private const val KEY_RINGTONE = "ringtone"
+
+    private const val KEY_RBT_ENABLED = "rbt_enabled"
+    private const val KEY_RBT_URI = "rbt_uri"
+    private const val KEY_RBT_TITLE = "rbt_title"
+
     private const val KEY_ENTER_SEND = "enter_to_send"
-    private const val KEY_READ_RECEIPTS = "read_receipts"
-    private const val KEY_APP_LOCK = "app_lock"
+    private const val KEY_FONT_SIZE = "font_size_label"
+
+    private const val KEY_BIO_ENABLED = "sec_bio_enabled"
+    private const val KEY_BIO_OPEN = "sec_bio_open"
+    private const val KEY_BIO_CIPHER = "sec_bio_cipher"
+    private const val KEY_PIN_ENABLED = "sec_pin_enabled"
+    private const val KEY_PIN_OPEN = "sec_pin_open"
+    private const val KEY_PIN_CIPHER = "sec_pin_cipher"
+    private const val KEY_PIN_CODE = "sec_pin_code"
+
     private const val KEY_THEME_MODE = "theme_mode"
+    private const val KEY_THEME_PRESET = "theme_preset_id"
+    private const val KEY_CHAT_PATTERN = "chat_pattern"
+
+    private const val KEY_AUTO_BACKUP = "auto_backup_enabled"
+    private const val KEY_LAST_BACKUP = "last_backup_date"
+    private const val KEY_BACKUP_LIST = "backup_records_json"
 
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
@@ -49,8 +254,11 @@ object SettingsPrefs {
         val p = prefs(context)
         return UserProfile(
             name = p.getString(KEY_NAME, "Pengguna SecureChat") ?: "Pengguna SecureChat",
+            username = p.getString(KEY_USERNAME, "pengguna-securechat") ?: "pengguna-securechat",
             email = p.getString(KEY_EMAIL, "pengguna@securechat.local") ?: "pengguna@securechat.local",
+            phone = p.getString(KEY_PHONE, "+62812...") ?: "+62812...",
             bio = p.getString(KEY_BIO, "Halo! Saya menggunakan SecureChat.") ?: "Halo! Saya menggunakan SecureChat.",
+            avatarUri = p.getString(KEY_AVATAR_URI, null)?.takeIf { it.isNotBlank() },
             avatarColorIndex = p.getInt(KEY_AVATAR_COLOR, 4)
         )
     }
@@ -58,8 +266,11 @@ object SettingsPrefs {
     fun saveProfile(context: Context, profile: UserProfile) {
         prefs(context).edit()
             .putString(KEY_NAME, profile.name.trim())
+            .putString(KEY_USERNAME, profile.username.trim())
             .putString(KEY_EMAIL, profile.email.trim())
+            .putString(KEY_PHONE, profile.phone.trim())
             .putString(KEY_BIO, profile.bio.trim())
+            .putString(KEY_AVATAR_URI, profile.avatarUri ?: "")
             .putInt(KEY_AVATAR_COLOR, profile.avatarColorIndex)
             .apply()
     }
@@ -69,26 +280,115 @@ object SettingsPrefs {
         val themeName = p.getString(KEY_THEME_MODE, AppThemeMode.SYSTEM.name)
         val themeMode = runCatching { AppThemeMode.valueOf(themeName ?: "") }
             .getOrDefault(AppThemeMode.SYSTEM)
+        val presetId = p.getString(KEY_THEME_PRESET, "emerald") ?: "emerald"
         return AppSettings(
-            notificationsEnabled = p.getBoolean(KEY_NOTIF, true),
+            notifyPrivateMessages = p.getBoolean(KEY_NOTIFY_PRIVATE, true),
+            notifyGroupMessages = p.getBoolean(KEY_NOTIFY_GROUP, true),
+            notifyCalls = p.getBoolean(KEY_NOTIFY_CALLS, true),
             silentMode = p.getBoolean(KEY_SILENT, false),
-            ringtone = p.getString(KEY_RINGTONE, "Emerald Chime") ?: "Emerald Chime",
+            rbtEnabled = p.getBoolean(KEY_RBT_ENABLED, false),
+            rbtUri = p.getString(KEY_RBT_URI, null)?.takeIf { it.isNotBlank() },
+            rbtTitle = p.getString(KEY_RBT_TITLE, "") ?: "",
             enterToSend = p.getBoolean(KEY_ENTER_SEND, true),
-            readReceipts = p.getBoolean(KEY_READ_RECEIPTS, true),
-            appLockEnabled = p.getBoolean(KEY_APP_LOCK, false),
-            themeMode = themeMode
+            fontSizeLabel = p.getString(KEY_FONT_SIZE, "Sedang (Standar)") ?: "Sedang (Standar)",
+            biometricEnabled = p.getBoolean(KEY_BIO_ENABLED, false),
+            biometricOnOpen = p.getBoolean(KEY_BIO_OPEN, true),
+            biometricOnCiphertext = p.getBoolean(KEY_BIO_CIPHER, true),
+            pinEnabled = p.getBoolean(KEY_PIN_ENABLED, true),
+            pinOnOpen = p.getBoolean(KEY_PIN_OPEN, true),
+            pinOnCiphertext = p.getBoolean(KEY_PIN_CIPHER, true),
+            pinCode = p.getString(KEY_PIN_CODE, "123456") ?: "123456",
+            themeMode = themeMode,
+            themePresetId = presetId,
+            chatPattern = p.getString(KEY_CHAT_PATTERN, "Titik-titik") ?: "Titik-titik",
+            autoBackupEnabled = p.getBoolean(KEY_AUTO_BACKUP, true),
+            lastBackupDate = p.getString(KEY_LAST_BACKUP, "2026-12-25") ?: "2026-12-25"
         )
     }
 
     fun saveSettings(context: Context, settings: AppSettings) {
         prefs(context).edit()
-            .putBoolean(KEY_NOTIF, settings.notificationsEnabled)
+            .putBoolean(KEY_NOTIFY_PRIVATE, settings.notifyPrivateMessages)
+            .putBoolean(KEY_NOTIFY_GROUP, settings.notifyGroupMessages)
+            .putBoolean(KEY_NOTIFY_CALLS, settings.notifyCalls)
             .putBoolean(KEY_SILENT, settings.silentMode)
-            .putString(KEY_RINGTONE, settings.ringtone)
+            .putBoolean(KEY_RBT_ENABLED, settings.rbtEnabled)
+            .putString(KEY_RBT_URI, settings.rbtUri ?: "")
+            .putString(KEY_RBT_TITLE, settings.rbtTitle.trim())
             .putBoolean(KEY_ENTER_SEND, settings.enterToSend)
-            .putBoolean(KEY_READ_RECEIPTS, settings.readReceipts)
-            .putBoolean(KEY_APP_LOCK, settings.appLockEnabled)
+            .putString(KEY_FONT_SIZE, settings.fontSizeLabel)
+            .putBoolean(KEY_BIO_ENABLED, settings.biometricEnabled)
+            .putBoolean(KEY_BIO_OPEN, settings.biometricOnOpen)
+            .putBoolean(KEY_BIO_CIPHER, settings.biometricOnCiphertext)
+            .putBoolean(KEY_PIN_ENABLED, settings.pinEnabled)
+            .putBoolean(KEY_PIN_OPEN, settings.pinOnOpen)
+            .putBoolean(KEY_PIN_CIPHER, settings.pinOnCiphertext)
+            .putString(KEY_PIN_CODE, settings.pinCode)
             .putString(KEY_THEME_MODE, settings.themeMode.name)
+            .putString(KEY_THEME_PRESET, settings.themePresetId)
+            .putString(KEY_CHAT_PATTERN, settings.chatPattern)
+            .putBoolean(KEY_AUTO_BACKUP, settings.autoBackupEnabled)
+            .putString(KEY_LAST_BACKUP, settings.lastBackupDate)
             .apply()
     }
+
+    private fun defaultBackups(): List<BackupRecord> = listOf(
+        BackupRecord(
+            title = "25 Des 2026, 00.01 • Otomatis 00.00",
+            details = "26 pesan pribadi • 6 pesan grup • 12 file/voice/video • 43 log panggilan"
+        ),
+        BackupRecord(
+            title = "24 Des 2026, 00.03 • Otomatis 00.00",
+            details = "24 pesan pribadi • 4 pesan grup • 11 file/voice/video • 43 log panggilan"
+        ),
+        BackupRecord(
+            title = "23 Des 2026, 00.01 • Otomatis 00.00",
+            details = "22 pesan pribadi • 2 pesan grup • 10 file/voice/video • 31 log panggilan"
+        )
+    )
+
+    fun loadBackups(context: Context): List<BackupRecord> {
+        val raw = prefs(context).getString(KEY_BACKUP_LIST, null) ?: return defaultBackups().also {
+            saveBackups(context, it)
+        }
+        return runCatching {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    add(
+                        BackupRecord(
+                            id = o.optString("id", UUID.randomUUID().toString()),
+                            title = o.optString("title", "Cadangan Lokal"),
+                            details = o.optString("details", "Room Database terenkripsi")
+                        )
+                    )
+                }
+            }
+        }.getOrElse { defaultBackups() }
+    }
+
+    fun saveBackups(context: Context, list: List<BackupRecord>) {
+        val arr = JSONArray()
+        list.forEach { b ->
+            arr.put(
+                JSONObject().apply {
+                    put("id", b.id)
+                    put("title", b.title)
+                    put("details", b.details)
+                }
+            )
+        }
+        prefs(context).edit().putString(KEY_BACKUP_LIST, arr.toString()).apply()
+    }
+
+    fun nowBackupTitle(isManual: Boolean = true): String {
+        val fmt = SimpleDateFormat("dd MMM yyyy, HH.mm", Locale.forLanguageTag("id-ID"))
+        return "${fmt.format(Date())} • ${if (isManual) "Manual" else "Otomatis 00.00"}"
+    }
+
+    fun todayIso(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
+    fun getPreset(presetId: String): ChatThemePreset =
+        ChatThemePresets.find { it.id == presetId } ?: ChatThemePresets.first()
 }

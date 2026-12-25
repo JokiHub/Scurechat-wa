@@ -23,14 +23,17 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             val context = LocalContext.current
-            var themeMode by remember { mutableStateOf(SettingsPrefs.loadSettings(context).themeMode) }
+            var initialSettings = remember { SettingsPrefs.loadSettings(context) }
+            var themeMode by remember { mutableStateOf(initialSettings.themeMode) }
+            var themePresetId by remember { mutableStateOf(initialSettings.themePresetId) }
+            val activePreset = remember(themePresetId) { SettingsPrefs.getPreset(themePresetId) }
             val darkTheme = when (themeMode) {
                 AppThemeMode.SYSTEM -> isSystemInDarkTheme()
                 AppThemeMode.LIGHT -> false
                 AppThemeMode.DARK -> true
             }
 
-            SecureChatTheme(darkTheme = darkTheme) {
+            SecureChatTheme(darkTheme = darkTheme, themePreset = activePreset) {
                 val viewModel: ChatViewModel = viewModel()
                 val contacts by viewModel.contacts.collectAsStateWithLifecycle()
                 val statuses by viewModel.statuses.collectAsStateWithLifecycle()
@@ -75,7 +78,9 @@ class MainActivity : ComponentActivity() {
                                     viewModel.startCall(contact, isVideo)
                                 }
                             },
-                            onThemeModeChange = { newMode -> themeMode = newMode }
+                            onThemePresetChange = { newPresetId ->
+                                themePresetId = newPresetId
+                            }
                         )
                     }
                 }
