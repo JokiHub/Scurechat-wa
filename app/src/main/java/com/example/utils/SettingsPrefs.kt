@@ -255,13 +255,13 @@ data class AppSettings(
     // Obrolan
     val enterToSend: Boolean = true,
     val fontSizeLabel: String = "Sedang (Standar)",
-    // Keamanan (mutually exclusive: biometric OR pin)
-    val biometricEnabled: Boolean = false,
-    val biometricOnOpen: Boolean = true,
-    val biometricOnCiphertext: Boolean = true,
+    // Keamanan (PIN & sidik jari hanya berlaku saat kirim gift dan penarikan)
+    val biometricEnabled: Boolean = true,
+    val biometricOnOpen: Boolean = false,
+    val biometricOnCiphertext: Boolean = false,
     val pinEnabled: Boolean = true,
-    val pinOnOpen: Boolean = true,
-    val pinOnCiphertext: Boolean = true,
+    val pinOnOpen: Boolean = false,
+    val pinOnCiphertext: Boolean = false,
     val pinCode: String = "123456",
     val googleLinked: Boolean = false,
     val googleAccountEmail: String = "",
@@ -373,12 +373,12 @@ object SettingsPrefs {
             rbtTitle = p.getString(KEY_RBT_TITLE, "") ?: "",
             enterToSend = p.getBoolean(KEY_ENTER_SEND, true),
             fontSizeLabel = p.getString(KEY_FONT_SIZE, "Sedang (Standar)") ?: "Sedang (Standar)",
-            biometricEnabled = p.getBoolean(KEY_BIO_ENABLED, false),
-            biometricOnOpen = p.getBoolean(KEY_BIO_OPEN, true),
-            biometricOnCiphertext = p.getBoolean(KEY_BIO_CIPHER, true),
+            biometricEnabled = p.getBoolean(KEY_BIO_ENABLED, true),
+            biometricOnOpen = false,
+            biometricOnCiphertext = false,
             pinEnabled = p.getBoolean(KEY_PIN_ENABLED, true),
-            pinOnOpen = p.getBoolean(KEY_PIN_OPEN, true),
-            pinOnCiphertext = p.getBoolean(KEY_PIN_CIPHER, true),
+            pinOnOpen = false,
+            pinOnCiphertext = false,
             pinCode = p.getString(KEY_PIN_CODE, "123456") ?: "123456",
             googleLinked = p.getBoolean(KEY_GOOGLE_LINKED, false),
             googleAccountEmail = p.getString(KEY_GOOGLE_EMAIL, "") ?: "",
@@ -405,11 +405,11 @@ object SettingsPrefs {
             .putBoolean(KEY_ENTER_SEND, settings.enterToSend)
             .putString(KEY_FONT_SIZE, settings.fontSizeLabel)
             .putBoolean(KEY_BIO_ENABLED, settings.biometricEnabled)
-            .putBoolean(KEY_BIO_OPEN, settings.biometricOnOpen)
-            .putBoolean(KEY_BIO_CIPHER, settings.biometricOnCiphertext)
+            .putBoolean(KEY_BIO_OPEN, false)
+            .putBoolean(KEY_BIO_CIPHER, false)
             .putBoolean(KEY_PIN_ENABLED, settings.pinEnabled)
-            .putBoolean(KEY_PIN_OPEN, settings.pinOnOpen)
-            .putBoolean(KEY_PIN_CIPHER, settings.pinOnCiphertext)
+            .putBoolean(KEY_PIN_OPEN, false)
+            .putBoolean(KEY_PIN_CIPHER, false)
             .putString(KEY_PIN_CODE, settings.pinCode)
             .putBoolean(KEY_GOOGLE_LINKED, settings.googleLinked)
             .putString(KEY_GOOGLE_EMAIL, settings.googleAccountEmail.trim())

@@ -50,6 +50,90 @@ data class AdminQueueItem(
     val status: String = "Menunggu"
 )
 
+data class ConversionBonusTier(
+    val id: String = UUID.randomUUID().toString(),
+    val minRupiah: Long,
+    val bonusPercent: Int
+)
+
+fun defaultConversionBonusTiers(): List<ConversionBonusTier> = listOf(
+    ConversionBonusTier(minRupiah = 25000L, bonusPercent = 5),
+    ConversionBonusTier(minRupiah = 50000L, bonusPercent = 10),
+    ConversionBonusTier(minRupiah = 100000L, bonusPercent = 15),
+    ConversionBonusTier(minRupiah = 250000L, bonusPercent = 25)
+)
+
+data class AdminConfig(
+    // Komisi & Syarat
+    val loginBonusCoins: Int = 10,
+    val groupCommissionPerActiveMember: Int = 500,
+    val minGroupAgeDays: Int = 60,
+    val minGroupTotalMembers: Int = 5000,
+    val minGroupActiveMembers: Int = 3000,
+    val minGroupActiveDaysPerMonth: Int = 20,
+    val pageCommissionPer1000Views: Int = 100,
+    val minPageAgeDays: Int = 60,
+    val minPageFollowers: Int = 5000,
+    // Kontak Support
+    val supportEmail: String = "",
+    val supportPhone: String = "",
+    val supportHours: String = "",
+    val supportNotes: String = "",
+    // Pengaturan Deposit
+    val depositEnabled: Boolean = false,
+    val depositBankName: String = "Sinarmas",
+    val depositAccountNumber: String = "0018324865",
+    val depositAccountHolder: String = "AHMAD MUJIB",
+    val depositSupportContact: String = "08137736907 ( WA )",
+    // Konversi & Koin
+    val rupiahToCoinRate: Long = 12L,
+    val coinToRupiahRate: Long = 10L,
+    val minSendGiftCoins: Int = 2,
+    val conversionBonusTiers: List<ConversionBonusTier> = defaultConversionBonusTiers(),
+    // Iklan Teks
+    val textAdPricePerDay: Long = 15000L,
+    val textAdDailyImpressions: Int = 2000,
+    val textAdDiscount1Day: Int = 0,
+    val textAdDiscount3Days: Int = 0,
+    val textAdDiscount7Days: Int = 5,
+    val textAdDiscount14Days: Int = 10,
+    val textAdDiscount30Days: Int = 25,
+    // Iklan Video
+    val videoAdsEnabled: Boolean = true,
+    val videoAdPricePerDay: Long = 35000L,
+    // Promosi Grup / Halaman
+    val groupPromoEnabled: Boolean = true,
+    val groupPromoRequireApproval: Boolean = true,
+    val groupPromoPricePerDay: Long = 15000L,
+    val groupPromoMaxSlots: Int = 4,
+    val groupPromoDiscount1Day: Int = 0,
+    val groupPromoDiscount3Days: Int = 0,
+    val groupPromoDiscount7Days: Int = 5,
+    val groupPromoDiscount14Days: Int = 10,
+    val groupPromoDiscount30Days: Int = 25
+)
+
+data class AdminFinanceQueueItem(
+    val id: String = UUID.randomUUID().toString(),
+    val title: String,
+    val subtitle: String,
+    val type: String, // "Deposit" | "Penarikan"
+    val amountRupiah: Long,
+    val status: String = "Menunggu", // "Menunggu" | "Disetujui" | "Ditolak"
+    val dateLabel: String = ""
+)
+
+data class AdminAdQueueItem(
+    val id: String = UUID.randomUUID().toString(),
+    val title: String,
+    val adType: String, // "Teks" | "Video" | "Promosi Grup/FP"
+    val target: String,
+    val dailyBudget: Long = 0L,
+    val status: String = "Menunggu", // "Menunggu" | "Disetujui" | "Ditolak"
+    val isActive: Boolean = true,
+    val dateLabel: String = ""
+)
+
 data class MemberItem(
     val name: String,
     val role: String = "Anggota" // "Pemilik", "Moderator", "Anggota"
@@ -74,6 +158,9 @@ object CuitCuitFeatureStore {
     private const val KEY_ADS_JSON = "ads_campaigns_json"
     private const val KEY_VIDEO_ADS_ENABLED = "admin_video_ads_enabled"
     private const val KEY_ADMIN_QUEUE_JSON = "admin_queue_json"
+    private const val KEY_ADMIN_CONFIG_JSON = "admin_config_json"
+    private const val KEY_ADMIN_FINANCE_QUEUE_JSON = "admin_finance_queue_json"
+    private const val KEY_ADMIN_AD_QUEUE_JSON = "admin_ad_queue_json"
     private const val KEY_LAST_ADMIN_EMAIL = "admin_last_test_email"
 
     val supportedBanks = listOf("BCA", "BRI", "BNI", "Mandiri", "BSI", "SeaBank", "DANA", "GoPay", "OVO")
@@ -321,19 +408,29 @@ object CuitCuitFeatureStore {
         saveSavedAccounts(context, loadSavedAccounts(context).filterNot { it.id == id })
     }
 
-    // --- Two-Way Conversion: Coin <-> Rupiah ---
+    // --- Two-Way Conversion: Coin <-> Rupiah (uses live AdminConfig rates & bonus tiers) ---
+    fun getConversionBonusPercent(config: AdminConfig, rupiah: Long): Int {
+        return config.conversionBonusTiers
+            .filter { it.minRupiah > 0L && rupiah >= it.minRupiah }
+            .maxByOrNull { it.minRupiah }
+            ?.bonusPercent
+            ?.coerceIn(0, 100)
+            ?: 0
+    }
+
     fun convertCoinsToRupiah(context: Context, coins: Int): String? {
         if (coins < MIN_CONVERT_COINS) return "Minimum konversi $MIN_CONVERT_COINS Koin"
         val curCoins = getCoinBalance(context)
         if (coins > curCoins) return "Saldo koin tidak mencukupi"
-        val rupiahGained = coins * COIN_TO_RUPIAH_RATE
+        val rate = loadAdminConfig(context).coinToRupiahRate.coerceAtLeast(1L)
+        val rupiahGained = coins * rate
         setCoinBalance(context, curCoins - coins)
         setRupiahBalance(context, getRupiahBalance(context) + rupiahGained)
         recordTransaction(
             context = context,
             title = "Konversi $coins Koin -> Rp$rupiahGained",
             amount = -coins,
-            bank = "Kurs 1:$COIN_TO_RUPIAH_RATE",
+            bank = "Kurs 1:$rate",
             category = "Konversi",
             currency = "KOIN",
             status = "Berhasil"
@@ -342,7 +439,7 @@ object CuitCuitFeatureStore {
             context = context,
             title = "Hasil Konversi dari $coins Koin",
             amount = rupiahGained.toInt(),
-            bank = "Kurs 1:$COIN_TO_RUPIAH_RATE",
+            bank = "Kurs 1:$rate",
             category = "Konversi",
             currency = "RP",
             status = "Berhasil"
@@ -354,28 +451,65 @@ object CuitCuitFeatureStore {
         if (rupiah < MIN_CONVERT_RUPIAH) return "Minimum konversi Rp$MIN_CONVERT_RUPIAH"
         val curRp = getRupiahBalance(context)
         if (rupiah > curRp) return "Saldo Rupiah tidak mencukupi"
-        val coinsGained = (rupiah / COIN_TO_RUPIAH_RATE).toInt()
-        if (coinsGained <= 0) return "Nominal terlalu kecil untuk ditukar"
-        val usedRp = coinsGained * COIN_TO_RUPIAH_RATE
+        val config = loadAdminConfig(context)
+        val rate = config.rupiahToCoinRate.coerceAtLeast(1L)
+        val baseCoins = (rupiah / rate).toInt()
+        if (baseCoins <= 0) return "Nominal terlalu kecil untuk ditukar"
+        val usedRp = baseCoins * rate
+        val bonusPct = getConversionBonusPercent(config, usedRp)
+        val bonusCoins = (baseCoins * bonusPct) / 100
+        val totalCoins = baseCoins + bonusCoins
         setRupiahBalance(context, curRp - usedRp)
-        setCoinBalance(context, getCoinBalance(context) + coinsGained)
+        setCoinBalance(context, getCoinBalance(context) + totalCoins)
+        val bonusSuffix = if (bonusCoins > 0) " (+$bonusCoins bonus $bonusPct%)" else ""
         recordTransaction(
             context = context,
-            title = "Konversi Rp$usedRp -> $coinsGained Koin",
+            title = "Konversi Rp$usedRp -> $totalCoins Koin$bonusSuffix",
             amount = -usedRp.toInt(),
-            bank = "Kurs 1:$COIN_TO_RUPIAH_RATE",
+            bank = "Kurs Rp$rate/Koin",
             category = "Konversi",
             currency = "RP",
             status = "Berhasil"
         )
         recordTransaction(
             context = context,
-            title = "Hasil Konversi dari Rp$usedRp",
-            amount = coinsGained,
-            bank = "Kurs 1:$COIN_TO_RUPIAH_RATE",
+            title = "Hasil Konversi dari Rp$usedRp$bonusSuffix",
+            amount = totalCoins,
+            bank = "Kurs Rp$rate/Koin",
             category = "Konversi",
             currency = "KOIN",
             status = "Berhasil"
+        )
+        return null
+    }
+
+    // --- Deposit Rupiah Request (queued for Admin approval) ---
+    fun requestDeposit(context: Context, amountRp: Long, senderNote: String = ""): String? {
+        val config = loadAdminConfig(context)
+        if (!config.depositEnabled) return "Layanan deposit sedang dinonaktifkan admin"
+        if (amountRp < 10000L) return "Minimum deposit Rp10.000"
+        val financeQueue = loadAdminFinanceQueue(context)
+        saveAdminFinanceQueue(
+            context,
+            listOf(
+                AdminFinanceQueueItem(
+                    title = "Deposit ke ${config.depositBankName} (${config.depositAccountNumber})",
+                    subtitle = senderNote.ifBlank { "Menunggu konfirmasi transfer" },
+                    type = "Deposit",
+                    amountRupiah = amountRp,
+                    status = "Menunggu",
+                    dateLabel = todayLabel()
+                )
+            ) + financeQueue
+        )
+        recordTransaction(
+            context = context,
+            title = "Pengajuan Deposit ${formatRupiah(amountRp)}",
+            amount = amountRp.toInt(),
+            bank = config.depositBankName,
+            category = "Deposit",
+            currency = "RP",
+            status = "Menunggu"
         )
         return null
     }
@@ -408,6 +542,20 @@ object CuitCuitFeatureStore {
                     status = "Menunggu"
                 )
             ) + queue
+        )
+        val financeQueue = loadAdminFinanceQueue(context)
+        saveAdminFinanceQueue(
+            context,
+            listOf(
+                AdminFinanceQueueItem(
+                    title = "Penarikan ke ${account.bankName} (${account.accountNumber})",
+                    subtitle = account.holderName,
+                    type = "Penarikan",
+                    amountRupiah = amountRp,
+                    status = "Menunggu",
+                    dateLabel = todayLabel()
+                )
+            ) + financeQueue
         )
         return null
     }
@@ -518,6 +666,221 @@ object CuitCuitFeatureStore {
 
     fun setLastAdminEmailLog(context: Context, log: String) {
         prefs(context).edit().putString(KEY_LAST_ADMIN_EMAIL, log).apply()
+    }
+
+    fun loadAdminConfig(context: Context): AdminConfig {
+        val raw = prefs(context).getString(KEY_ADMIN_CONFIG_JSON, null) ?: return AdminConfig()
+        return runCatching {
+            val o = JSONObject(raw)
+            val tiers = o.optJSONArray("conversionBonusTiers")?.let { arr ->
+                buildList {
+                    for (i in 0 until arr.length()) {
+                        val t = arr.optJSONObject(i) ?: continue
+                        add(
+                            ConversionBonusTier(
+                                id = t.optString("id", UUID.randomUUID().toString()),
+                                minRupiah = t.optLong("minRupiah", 0L),
+                                bonusPercent = t.optInt("bonusPercent", 0)
+                            )
+                        )
+                    }
+                }
+            } ?: defaultConversionBonusTiers()
+
+            AdminConfig(
+                loginBonusCoins = o.optInt("loginBonusCoins", 10),
+                groupCommissionPerActiveMember = o.optInt("groupCommissionPerActiveMember", 500),
+                minGroupAgeDays = o.optInt("minGroupAgeDays", 60),
+                minGroupTotalMembers = o.optInt("minGroupTotalMembers", 5000),
+                minGroupActiveMembers = o.optInt("minGroupActiveMembers", 3000),
+                minGroupActiveDaysPerMonth = o.optInt("minGroupActiveDaysPerMonth", 20),
+                pageCommissionPer1000Views = o.optInt("pageCommissionPer1000Views", 100),
+                minPageAgeDays = o.optInt("minPageAgeDays", 60),
+                minPageFollowers = o.optInt("minPageFollowers", 5000),
+                supportEmail = o.optString("supportEmail", ""),
+                supportPhone = o.optString("supportPhone", ""),
+                supportHours = o.optString("supportHours", ""),
+                supportNotes = o.optString("supportNotes", ""),
+                depositEnabled = o.optBoolean("depositEnabled", false),
+                depositBankName = o.optString("depositBankName", "Sinarmas"),
+                depositAccountNumber = o.optString("depositAccountNumber", "0018324865"),
+                depositAccountHolder = o.optString("depositAccountHolder", "AHMAD MUJIB"),
+                depositSupportContact = o.optString("depositSupportContact", "08137736907 ( WA )"),
+                rupiahToCoinRate = o.optLong("rupiahToCoinRate", 12L),
+                coinToRupiahRate = o.optLong("coinToRupiahRate", 10L),
+                minSendGiftCoins = o.optInt("minSendGiftCoins", 2),
+                conversionBonusTiers = tiers,
+                textAdPricePerDay = o.optLong("textAdPricePerDay", 15000L),
+                textAdDailyImpressions = o.optInt("textAdDailyImpressions", 2000),
+                textAdDiscount1Day = o.optInt("textAdDiscount1Day", 0),
+                textAdDiscount3Days = o.optInt("textAdDiscount3Days", 0),
+                textAdDiscount7Days = o.optInt("textAdDiscount7Days", 5),
+                textAdDiscount14Days = o.optInt("textAdDiscount14Days", 10),
+                textAdDiscount30Days = o.optInt("textAdDiscount30Days", 25),
+                videoAdsEnabled = o.optBoolean("videoAdsEnabled", isVideoAdsEnabled(context)),
+                videoAdPricePerDay = o.optLong("videoAdPricePerDay", 35000L),
+                groupPromoEnabled = o.optBoolean("groupPromoEnabled", true),
+                groupPromoRequireApproval = o.optBoolean("groupPromoRequireApproval", true),
+                groupPromoPricePerDay = o.optLong("groupPromoPricePerDay", 15000L),
+                groupPromoMaxSlots = o.optInt("groupPromoMaxSlots", 4).coerceIn(1, 20),
+                groupPromoDiscount1Day = o.optInt("groupPromoDiscount1Day", 0),
+                groupPromoDiscount3Days = o.optInt("groupPromoDiscount3Days", 0),
+                groupPromoDiscount7Days = o.optInt("groupPromoDiscount7Days", 5),
+                groupPromoDiscount14Days = o.optInt("groupPromoDiscount14Days", 10),
+                groupPromoDiscount30Days = o.optInt("groupPromoDiscount30Days", 25)
+            )
+        }.getOrDefault(AdminConfig())
+    }
+
+    fun saveAdminConfig(context: Context, config: AdminConfig) {
+        val tiersArr = JSONArray()
+        config.conversionBonusTiers.forEach { tier ->
+            tiersArr.put(
+                JSONObject().apply {
+                    put("id", tier.id)
+                    put("minRupiah", tier.minRupiah)
+                    put("bonusPercent", tier.bonusPercent)
+                }
+            )
+        }
+        val obj = JSONObject().apply {
+            put("loginBonusCoins", config.loginBonusCoins)
+            put("groupCommissionPerActiveMember", config.groupCommissionPerActiveMember)
+            put("minGroupAgeDays", config.minGroupAgeDays)
+            put("minGroupTotalMembers", config.minGroupTotalMembers)
+            put("minGroupActiveMembers", config.minGroupActiveMembers)
+            put("minGroupActiveDaysPerMonth", config.minGroupActiveDaysPerMonth.coerceIn(1, 30))
+            put("pageCommissionPer1000Views", config.pageCommissionPer1000Views)
+            put("minPageAgeDays", config.minPageAgeDays)
+            put("minPageFollowers", config.minPageFollowers)
+            put("supportEmail", config.supportEmail.trim())
+            put("supportPhone", config.supportPhone.trim())
+            put("supportHours", config.supportHours.trim())
+            put("supportNotes", config.supportNotes.trim())
+            put("depositEnabled", config.depositEnabled)
+            put("depositBankName", config.depositBankName.trim())
+            put("depositAccountNumber", config.depositAccountNumber.trim())
+            put("depositAccountHolder", config.depositAccountHolder.trim())
+            put("depositSupportContact", config.depositSupportContact.trim())
+            put("rupiahToCoinRate", config.rupiahToCoinRate)
+            put("coinToRupiahRate", config.coinToRupiahRate)
+            put("minSendGiftCoins", config.minSendGiftCoins)
+            put("conversionBonusTiers", tiersArr)
+            put("textAdPricePerDay", config.textAdPricePerDay)
+            put("textAdDailyImpressions", config.textAdDailyImpressions)
+            put("textAdDiscount1Day", config.textAdDiscount1Day.coerceIn(0, 100))
+            put("textAdDiscount3Days", config.textAdDiscount3Days.coerceIn(0, 100))
+            put("textAdDiscount7Days", config.textAdDiscount7Days.coerceIn(0, 100))
+            put("textAdDiscount14Days", config.textAdDiscount14Days.coerceIn(0, 100))
+            put("textAdDiscount30Days", config.textAdDiscount30Days.coerceIn(0, 100))
+            put("videoAdsEnabled", config.videoAdsEnabled)
+            put("videoAdPricePerDay", config.videoAdPricePerDay)
+            put("groupPromoEnabled", config.groupPromoEnabled)
+            put("groupPromoRequireApproval", config.groupPromoRequireApproval)
+            put("groupPromoPricePerDay", config.groupPromoPricePerDay)
+            put("groupPromoMaxSlots", config.groupPromoMaxSlots.coerceIn(1, 20))
+            put("groupPromoDiscount1Day", config.groupPromoDiscount1Day.coerceIn(0, 100))
+            put("groupPromoDiscount3Days", config.groupPromoDiscount3Days.coerceIn(0, 100))
+            put("groupPromoDiscount7Days", config.groupPromoDiscount7Days.coerceIn(0, 100))
+            put("groupPromoDiscount14Days", config.groupPromoDiscount14Days.coerceIn(0, 100))
+            put("groupPromoDiscount30Days", config.groupPromoDiscount30Days.coerceIn(0, 100))
+        }
+        prefs(context).edit()
+            .putString(KEY_ADMIN_CONFIG_JSON, obj.toString())
+            .putBoolean(KEY_VIDEO_ADS_ENABLED, config.videoAdsEnabled)
+            .apply()
+    }
+
+    fun loadAdminFinanceQueue(context: Context): List<AdminFinanceQueueItem> {
+        val raw = prefs(context).getString(KEY_ADMIN_FINANCE_QUEUE_JSON, null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    add(
+                        AdminFinanceQueueItem(
+                            id = o.optString("id", UUID.randomUUID().toString()),
+                            title = o.optString("title", "Permintaan"),
+                            subtitle = o.optString("subtitle", ""),
+                            type = o.optString("type", "Penarikan"),
+                            amountRupiah = o.optLong("amountRupiah", 0L),
+                            status = o.optString("status", "Menunggu"),
+                            dateLabel = o.optString("dateLabel", "")
+                        )
+                    )
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun saveAdminFinanceQueue(context: Context, list: List<AdminFinanceQueueItem>) {
+        val arr = JSONArray()
+        list.forEach { item ->
+            arr.put(
+                JSONObject().apply {
+                    put("id", item.id)
+                    put("title", item.title)
+                    put("subtitle", item.subtitle)
+                    put("type", item.type)
+                    put("amountRupiah", item.amountRupiah)
+                    put("status", item.status)
+                    put("dateLabel", item.dateLabel)
+                }
+            )
+        }
+        prefs(context).edit().putString(KEY_ADMIN_FINANCE_QUEUE_JSON, arr.toString()).apply()
+    }
+
+    fun loadAdminAdQueue(context: Context): List<AdminAdQueueItem> {
+        val raw = prefs(context).getString(KEY_ADMIN_AD_QUEUE_JSON, null) ?: return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val o = arr.getJSONObject(i)
+                    add(
+                        AdminAdQueueItem(
+                            id = o.optString("id", UUID.randomUUID().toString()),
+                            title = o.optString("title", "Kampanye"),
+                            adType = o.optString("adType", "Teks"),
+                            target = o.optString("target", "Beranda"),
+                            dailyBudget = o.optLong("dailyBudget", 0L),
+                            status = o.optString("status", "Menunggu"),
+                            isActive = o.optBoolean("isActive", true),
+                            dateLabel = o.optString("dateLabel", "")
+                        )
+                    )
+                }
+            }
+        }.getOrDefault(emptyList())
+    }
+
+    fun saveAdminAdQueue(context: Context, list: List<AdminAdQueueItem>) {
+        val arr = JSONArray()
+        list.forEach { item ->
+            arr.put(
+                JSONObject().apply {
+                    put("id", item.id)
+                    put("title", item.title)
+                    put("adType", item.adType)
+                    put("target", item.target)
+                    put("dailyBudget", item.dailyBudget)
+                    put("status", item.status)
+                    put("isActive", item.isActive)
+                    put("dateLabel", item.dateLabel)
+                }
+            )
+        }
+        prefs(context).edit().putString(KEY_ADMIN_AD_QUEUE_JSON, arr.toString()).apply()
+    }
+
+    fun formatDots(value: Int): String = "%,d".format(value).replace(",", ".")
+
+    fun formatRupiahSpaced(amount: Long): String {
+        val absVal = kotlin.math.abs(amount)
+        val formatted = "%,d".format(absVal).replace(",", ".")
+        return if (amount < 0) "-Rp $formatted" else "Rp $formatted"
     }
 
     fun todayLabel(): String =

@@ -210,8 +210,9 @@ fun SettingsTab(
                     subtitle = buildString {
                         append(
                             when {
-                                settings.biometricEnabled -> "Sidik Jari Aktif"
-                                settings.pinEnabled -> "PIN 6 Digit Aktif"
+                                settings.biometricEnabled && settings.pinEnabled -> "Sidik Jari & PIN • Gift & Penarikan"
+                                settings.biometricEnabled -> "Sidik Jari • Gift & Penarikan"
+                                settings.pinEnabled -> "PIN 6 Digit • Gift & Penarikan"
                                 else -> "AES-256 Aktif"
                             }
                         )

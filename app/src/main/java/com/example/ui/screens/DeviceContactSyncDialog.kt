@@ -42,6 +42,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import com.example.R
 import com.example.data.ContactEntity
+import com.example.data.FirestoreDirectoryEntry
 import com.example.ui.theme.AvatarColors
 import com.example.utils.SearchUtils
 import kotlin.math.abs
@@ -52,6 +53,7 @@ data class SyncedDeviceContact(
     val normalizedPhone: String,
     val isRegistered: Boolean,
     val matchedContact: ContactEntity? = null,
+    val matchedDirectoryEntry: FirestoreDirectoryEntry? = null,
     val publicUsername: String = "",
     val publicBio: String = ""
 )
@@ -67,9 +69,13 @@ private fun normalizePhone(raw: String): String {
 
 private fun readAndMatchDeviceContacts(
     context: Context,
-    registeredContacts: List<ContactEntity>
+    registeredContacts: List<ContactEntity>,
+    directoryEntries: List<FirestoreDirectoryEntry>
 ): List<SyncedDeviceContact> {
     val regMap = registeredContacts.associateBy { normalizePhone(it.phone) }
+    val dirMap = directoryEntries
+        .filter { it.phoneNormalized.isNotBlank() }
+        .associateBy { normalizePhone(it.phoneNormalized) }
     val seen = mutableSetOf<String>()
     val result = mutableListOf<SyncedDeviceContact>()
 
@@ -92,33 +98,37 @@ private fun readAndMatchDeviceContacts(
                 val norm = normalizePhone(rawPhone)
                 if (name.isBlank() || norm.length < 6 || !seen.add(norm)) continue
 
+                val matchedDir = dirMap[norm]
                 val matched = regMap[norm]
-                val usernameSlug = name.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').ifBlank { "pengguna" }
+                val usernameSlug = matchedDir?.username?.ifBlank { null }
+                    ?: name.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-').ifBlank { "pengguna" }
                 result.add(
                     SyncedDeviceContact(
-                        name = matched?.name ?: name,
+                        name = matchedDir?.name ?: matched?.name ?: name,
                         phone = rawPhone,
                         normalizedPhone = norm,
-                        isRegistered = matched != null,
+                        isRegistered = matchedDir != null || matched != null,
                         matchedContact = matched,
+                        matchedDirectoryEntry = matchedDir,
                         publicUsername = usernameSlug,
-                        publicBio = matched?.about ?: "Pengguna terdaftar CuitCuit"
+                        publicBio = matchedDir?.bio?.ifBlank { null } ?: matched?.about ?: "Pengguna terdaftar CuitCuit"
                     )
                 )
             }
         }
     }
 
-    // Urutkan yang sudah terdaftar di atas
     return result.sortedWith(compareByDescending<SyncedDeviceContact> { it.isRegistered }.thenBy { it.name.lowercase() })
 }
 
 @Composable
 fun DeviceContactSyncDialog(
     registeredContacts: List<ContactEntity>,
+    directoryEntries: List<FirestoreDirectoryEntry> = emptyList(),
     modeLabel: String = "Mulai Obrolan",
     onDismiss: () -> Unit,
     onSelectRegisteredChat: ((ContactEntity) -> Unit)? = null,
+    onSelectDirectoryEntry: ((FirestoreDirectoryEntry) -> Unit)? = null,
     onSelectRegisteredCall: ((String, String, Boolean) -> Unit)? = null,
     onAddManualClick: (() -> Unit)? = null
 ) {
@@ -134,7 +144,7 @@ fun DeviceContactSyncDialog(
 
     fun performSync() {
         isSyncing = true
-        syncedList = readAndMatchDeviceContacts(context, registeredContacts)
+        syncedList = readAndMatchDeviceContacts(context, registeredContacts, directoryEntries)
         isSyncing = false
     }
 
@@ -325,14 +335,22 @@ fun DeviceContactSyncDialog(
                                         modifier = Modifier
                                             .fillMaxWidth()
                                             .clip(RoundedCornerShape(14.dp))
-                                            .clickable(enabled = item.isRegistered && item.matchedContact != null) {
-                                                val target = item.matchedContact ?: return@clickable
-                                                if (onSelectRegisteredChat != null) {
-                                                    onSelectRegisteredChat(target)
-                                                    onDismiss()
-                                                } else if (onSelectRegisteredCall != null) {
-                                                    onSelectRegisteredCall(target.id, target.name, false)
-                                                    onDismiss()
+                                            .clickable(enabled = item.isRegistered && (item.matchedDirectoryEntry != null || item.matchedContact != null)) {
+                                                val dirEntry = item.matchedDirectoryEntry
+                                                val target = item.matchedContact
+                                                when {
+                                                    dirEntry != null && onSelectDirectoryEntry != null -> {
+                                                        onSelectDirectoryEntry(dirEntry)
+                                                        onDismiss()
+                                                    }
+                                                    target != null && onSelectRegisteredChat != null -> {
+                                                        onSelectRegisteredChat(target)
+                                                        onDismiss()
+                                                    }
+                                                    target != null && onSelectRegisteredCall != null -> {
+                                                        onSelectRegisteredCall(target.id, target.name, false)
+                                                        onDismiss()
+                                                    }
                                                 }
                                             }
                                     ) {
@@ -423,20 +441,31 @@ fun DeviceContactSyncDialog(
                                             }
 
                                             // Action button: Chat / Call for registered, Undang for unregistered
-                                            if (item.isRegistered && item.matchedContact != null) {
-                                                if (onSelectRegisteredCall != null) {
+                                            if (item.isRegistered && (item.matchedDirectoryEntry != null || item.matchedContact != null)) {
+                                                val dirEntry = item.matchedDirectoryEntry
+                                                val target = item.matchedContact
+                                                if (onSelectRegisteredCall != null && target != null) {
                                                     IconButton(
                                                         onClick = {
-                                                            onSelectRegisteredCall(item.matchedContact.id, item.matchedContact.name, false)
+                                                            onSelectRegisteredCall(target.id, target.name, false)
                                                             onDismiss()
                                                         }
                                                     ) {
                                                         Icon(Icons.Outlined.Call, contentDescription = "Panggil", tint = MaterialTheme.colorScheme.primary)
                                                     }
-                                                } else if (onSelectRegisteredChat != null) {
+                                                } else if (dirEntry != null && onSelectDirectoryEntry != null) {
                                                     FilledTonalIconButton(
                                                         onClick = {
-                                                            onSelectRegisteredChat(item.matchedContact)
+                                                            onSelectDirectoryEntry(dirEntry)
+                                                            onDismiss()
+                                                        }
+                                                    ) {
+                                                        Icon(Icons.Outlined.ChatBubbleOutline, contentDescription = "Chat", tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(18.dp))
+                                                    }
+                                                } else if (target != null && onSelectRegisteredChat != null) {
+                                                    FilledTonalIconButton(
+                                                        onClick = {
+                                                            onSelectRegisteredChat(target)
                                                             onDismiss()
                                                         }
                                                     ) {

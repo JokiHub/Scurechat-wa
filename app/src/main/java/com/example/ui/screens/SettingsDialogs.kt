@@ -715,20 +715,17 @@ fun SecuritySettingsDialog(
 ) {
     val context = LocalContext.current
     var bioEnabled by remember { mutableStateOf(settings.biometricEnabled) }
-    var bioOnOpen by remember { mutableStateOf(settings.biometricOnOpen) }
-    var bioOnCipher by remember { mutableStateOf(settings.biometricOnCiphertext) }
     var pinEnabled by remember { mutableStateOf(settings.pinEnabled) }
-    var pinOnOpen by remember { mutableStateOf(settings.pinOnOpen) }
-    var pinOnCipher by remember { mutableStateOf(settings.pinOnCiphertext) }
     var pinInput by remember { mutableStateOf(settings.pinCode) }
     var googleLinked by remember { mutableStateOf(settings.googleLinked) }
     var googleEmail by remember { mutableStateOf(settings.googleAccountEmail) }
     var showGoogleDialog by remember { mutableStateOf(false) }
 
     val activeStatusLabel = when {
-        bioEnabled -> "Sidik Jari Aktif (PIN Nonaktif)"
-        pinEnabled -> "PIN Aktif (Sidik Jari Nonaktif)"
-        else -> "Kunci Aplikasi Nonaktif"
+        bioEnabled && pinEnabled -> "Sidik Jari & PIN Aktif"
+        bioEnabled -> "Sidik Jari Aktif"
+        pinEnabled -> "PIN 6 Digit Aktif"
+        else -> "Nonaktif"
     }
 
     SettingsModalScaffold(
@@ -775,7 +772,7 @@ fun SecuritySettingsDialog(
                     }
                 }
                 Text(
-                    text = "Pilih salah satu: jika Sidik Jari aktif maka PIN otomatis tidak aktif, dan sebaliknya. Semua pesan tetap dienkripsi AES-256 lokal.",
+                    text = "Verifikasi PIN 6 digit dan sidik jari hanya berlaku saat kirim gift dan penarikan saldo. Aplikasi tidak dikunci saat dibuka. Semua pesan tetap dienkripsi AES-256 lokal.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -893,20 +890,17 @@ fun SecuritySettingsDialog(
                     }
                 }
                 Text(
-                    text = "Gunakan sensor sidik jari / biometrik perangkat untuk membuka aplikasi CuitCuit. Mengaktifkan sidik jari akan menonaktifkan PIN secara otomatis.",
+                    text = "Gunakan sensor sidik jari / biometrik perangkat hanya untuk konfirmasi kirim gift dan penarikan saldo. Dapat aktif bersamaan dengan PIN 6 digit.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                ModalCheckboxRow("Wajib sidik jari saat membuka aplikasi", bioOnOpen) { bioOnOpen = it }
-                ModalCheckboxRow("Wajib sidik jari saat membuka ciphertext", bioOnCipher) { bioOnCipher = it }
                 Button(
                     onClick = {
                         bioEnabled = !bioEnabled
-                        if (bioEnabled) pinEnabled = false
                         val updated = settings.copy(
                             biometricEnabled = bioEnabled,
-                            biometricOnOpen = bioOnOpen,
-                            biometricOnCiphertext = bioOnCipher,
+                            biometricOnOpen = false,
+                            biometricOnCiphertext = false,
                             pinEnabled = pinEnabled
                         )
                         onSave(updated)
@@ -962,12 +956,10 @@ fun SecuritySettingsDialog(
                     }
                 }
                 Text(
-                    text = "Gunakan PIN 6 digit untuk melindungi obrolan lokal Anda. Mengaktifkan PIN akan menonaktifkan sidik jari secara otomatis.",
+                    text = "Gunakan PIN 6 digit hanya untuk konfirmasi kirim gift dan penarikan saldo. Dapat aktif bersamaan dengan sidik jari.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-                ModalCheckboxRow("Wajib PIN saat membuka aplikasi", pinOnOpen) { pinOnOpen = it }
-                ModalCheckboxRow("Wajib PIN saat membuka ciphertext", pinOnCipher) { pinOnCipher = it }
                 ModalFieldLabel("PIN saat ini (6 digit)")
                 OutlinedTextField(
                     value = pinInput,
@@ -986,12 +978,11 @@ fun SecuritySettingsDialog(
                             return@Button
                         }
                         pinEnabled = true
-                        bioEnabled = false
                         val updated = settings.copy(
-                            biometricEnabled = false,
+                            biometricEnabled = bioEnabled,
                             pinEnabled = true,
-                            pinOnOpen = pinOnOpen,
-                            pinOnCiphertext = pinOnCipher,
+                            pinOnOpen = false,
+                            pinOnCiphertext = false,
                             pinCode = pinInput
                         )
                         onSave(updated)

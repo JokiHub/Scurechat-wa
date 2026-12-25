@@ -31,6 +31,12 @@ service cloud.firestore {
       return ts is timestamp && ts <= request.time;
     }
 
+    function isParticipant(conversationId) {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/conversations/$(conversationId)) &&
+        request.auth.uid in get(/databases/$(database)/documents/conversations/$(conversationId)).data.participants;
+    }
+
     function isValidUserProfile(data) {
       return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
@@ -45,8 +51,22 @@ service cloud.firestore {
         isValidTimestamp(data.updatedAt);
     }
 
+    function isValidDirectoryEntry(data) {
+      return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+        data.nameLower is string && data.nameLower.size() >= 1 && data.nameLower.size() <= 80 &&
+        data.username is string && data.username.size() >= 1 && data.username.size() <= 50 &&
+        data.phoneNormalized is string && data.phoneNormalized.size() <= 20 &&
+        data.phoneMasked is string && data.phoneMasked.size() <= 30 &&
+        data.bio is string && data.bio.size() <= 200 &&
+        data.avatarColor is string && data.avatarColor.size() >= 1 && data.avatarColor.size() <= 20 &&
+        data.online is bool &&
+        isValidTimestamp(data.updatedAt);
+    }
+
     function isValidContact(data) {
       return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
+        (!('peerUid' in data) || (data.peerUid is string && data.peerUid.size() <= 128)) &&
         data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
         data.phone is string && data.phone.size() <= 40 &&
         data.about is string && data.about.size() <= 200 &&
@@ -67,6 +87,46 @@ service cloud.firestore {
         isValidTimestamp(data.createdAt);
     }
 
+    function isValidConversation(data) {
+      return data.participants is list &&
+        data.participants.size() == 2 &&
+        data.participants[0] is string && data.participants[0].size() >= 1 && data.participants[0].size() <= 128 &&
+        data.participants[1] is string && data.participants[1].size() >= 1 && data.participants[1].size() <= 128 &&
+        data.lastMessagePreview is string && data.lastMessagePreview.size() <= 300 &&
+        data.lastSenderId is string && data.lastSenderId.size() <= 128 &&
+        data.lastSenderName is string && data.lastSenderName.size() <= 80 &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidSharedMessage(data) {
+      return data.conversationId is string && data.conversationId.size() >= 1 && data.conversationId.size() <= 128 &&
+        data.senderId is string && data.senderId.size() >= 1 && data.senderId.size() <= 128 &&
+        data.senderName is string && data.senderName.size() >= 1 && data.senderName.size() <= 80 &&
+        data.recipientId is string && data.recipientId.size() >= 1 && data.recipientId.size() <= 128 &&
+        data.msgType is string && data.msgType in ['text', 'gift', 'file', 'voice'] &&
+        data.ciphertext is string && data.ciphertext.size() >= 1 && data.ciphertext.size() <= 10000 &&
+        data.mediaName is string && data.mediaName.size() <= 160 &&
+        data.mediaSize is string && data.mediaSize.size() <= 40 &&
+        data.mediaMime is string && data.mediaMime.size() <= 100 &&
+        data.mediaBase64 is string && data.mediaBase64.size() <= 450000 &&
+        data.giftCoins is int && data.giftCoins >= 0 &&
+        data.status is string && data.status in ['sent', 'delivered', 'read'] &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidCallSignal(data) {
+      return data.callerId is string && data.callerId.size() >= 1 && data.callerId.size() <= 128 &&
+        data.callerName is string && data.callerName.size() >= 1 && data.callerName.size() <= 80 &&
+        data.calleeId is string && data.calleeId.size() >= 1 && data.calleeId.size() <= 128 &&
+        data.calleeName is string && data.calleeName.size() >= 1 && data.calleeName.size() <= 80 &&
+        data.participants is list && data.participants.size() == 2 &&
+        data.video is bool &&
+        data.status is string && data.status in ['ringing', 'accepted', 'declined', 'ended', 'missed'] &&
+        data.duration is string && data.duration.size() <= 20 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
     function isValidStatus(data) {
       return data.userId is string && data.userId.size() >= 1 && data.userId.size() <= 128 &&
         data.contactId is string && data.contactId.size() >= 1 && data.contactId.size() <= 128 &&
@@ -83,6 +143,100 @@ service cloud.firestore {
         data.video is bool &&
         data.duration is string && data.duration.size() <= 20 &&
         isValidTimestamp(data.createdAt);
+    }
+
+    // Minimal searchable account directory (no raw email / full phone PII leaked)
+    match /directory/{userId} {
+      allow get, list: if isSignedIn();
+
+      allow create: if isValidId(userId) &&
+        isOwner(userId) &&
+        incoming().userId == request.auth.uid &&
+        incoming().keys().hasAll(['userId', 'name', 'nameLower', 'username', 'phoneNormalized', 'phoneMasked', 'bio', 'avatarColor', 'online', 'updatedAt']) &&
+        incoming().keys().hasOnly(['userId', 'name', 'nameLower', 'username', 'phoneNormalized', 'phoneMasked', 'bio', 'avatarColor', 'online', 'updatedAt']) &&
+        isValidDirectoryEntry(incoming());
+
+      allow update: if isValidDirectoryEntry(incoming()) &&
+        isValidId(userId) &&
+        isOwner(userId) &&
+        incoming().userId == existing().userId &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['name', 'nameLower', 'username', 'phoneNormalized', 'phoneMasked', 'bio', 'avatarColor', 'online', 'updatedAt']);
+
+      allow delete: if isValidId(userId) && isOwner(userId);
+    }
+
+    // Shared 1:1 conversations between two authenticated users
+    match /conversations/{conversationId} {
+      allow get: if isValidId(conversationId) && isSignedIn() && request.auth.uid in existing().participants;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participants;
+
+      allow create: if isValidId(conversationId) &&
+        isSignedIn() &&
+        request.auth.uid in incoming().participants &&
+        incoming().keys().hasAll(['participants', 'lastMessagePreview', 'lastSenderId', 'lastSenderName', 'updatedAt']) &&
+        incoming().keys().hasOnly(['participants', 'lastMessagePreview', 'lastSenderId', 'lastSenderName', 'updatedAt']) &&
+        isValidConversation(incoming());
+
+      allow update: if isValidConversation(incoming()) &&
+        isValidId(conversationId) &&
+        isSignedIn() &&
+        request.auth.uid in existing().participants &&
+        incoming().participants == existing().participants &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['lastMessagePreview', 'lastSenderId', 'lastSenderName', 'updatedAt']);
+
+      allow delete: if isValidId(conversationId) && isSignedIn() && request.auth.uid in existing().participants;
+
+      match /messages/{messageId} {
+        allow get: if isValidId(conversationId) && isValidId(messageId) && isParticipant(conversationId);
+        allow list: if isValidId(conversationId) && isParticipant(conversationId);
+
+        allow create: if isValidId(conversationId) && isValidId(messageId) &&
+          isParticipant(conversationId) &&
+          incoming().conversationId == conversationId &&
+          incoming().senderId == request.auth.uid &&
+          incoming().keys().hasAll(['conversationId', 'senderId', 'senderName', 'recipientId', 'msgType', 'ciphertext', 'mediaName', 'mediaSize', 'mediaMime', 'mediaBase64', 'giftCoins', 'status', 'createdAt']) &&
+          incoming().keys().hasOnly(['conversationId', 'senderId', 'senderName', 'recipientId', 'msgType', 'ciphertext', 'mediaName', 'mediaSize', 'mediaMime', 'mediaBase64', 'giftCoins', 'status', 'createdAt']) &&
+          isValidSharedMessage(incoming());
+
+        allow update: if isValidSharedMessage(incoming()) &&
+          isValidId(conversationId) && isValidId(messageId) &&
+          isParticipant(conversationId) &&
+          incoming().conversationId == existing().conversationId &&
+          incoming().senderId == existing().senderId &&
+          incoming().recipientId == existing().recipientId &&
+          incoming().ciphertext == existing().ciphertext &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['status']);
+
+        allow delete: if isValidId(conversationId) && isValidId(messageId) && isParticipant(conversationId);
+      }
+    }
+
+    // Real-time voice & video call signaling
+    match /callSignals/{callId} {
+      allow get: if isValidId(callId) && isSignedIn() && request.auth.uid in existing().participants;
+      allow list: if isSignedIn() && request.auth.uid in resource.data.participants;
+
+      allow create: if isValidId(callId) &&
+        isSignedIn() &&
+        incoming().callerId == request.auth.uid &&
+        request.auth.uid in incoming().participants &&
+        incoming().calleeId in incoming().participants &&
+        incoming().keys().hasAll(['callerId', 'callerName', 'calleeId', 'calleeName', 'participants', 'video', 'status', 'duration', 'createdAt', 'updatedAt']) &&
+        incoming().keys().hasOnly(['callerId', 'callerName', 'calleeId', 'calleeName', 'participants', 'video', 'status', 'duration', 'createdAt', 'updatedAt']) &&
+        isValidCallSignal(incoming());
+
+      allow update: if isValidCallSignal(incoming()) &&
+        isValidId(callId) &&
+        isSignedIn() &&
+        request.auth.uid in existing().participants &&
+        incoming().callerId == existing().callerId &&
+        incoming().calleeId == existing().calleeId &&
+        incoming().participants == existing().participants &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly(['status', 'duration', 'updatedAt']);
+
+      allow delete: if isValidId(callId) && isSignedIn() && request.auth.uid in existing().participants;
     }
 
     match /users/{userId} {
@@ -113,7 +267,7 @@ service cloud.firestore {
           isOwner(userId) &&
           incoming().userId == request.auth.uid &&
           incoming().keys().hasAll(['userId', 'name', 'phone', 'about', 'avatarColor', 'online', 'lastSeen', 'publicKeyFingerprint', 'createdAt', 'updatedAt']) &&
-          incoming().keys().hasOnly(['userId', 'name', 'phone', 'about', 'avatarColor', 'online', 'lastSeen', 'publicKeyFingerprint', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['userId', 'peerUid', 'name', 'phone', 'about', 'avatarColor', 'online', 'lastSeen', 'publicKeyFingerprint', 'createdAt', 'updatedAt']) &&
           isValidContact(incoming());
 
         allow update: if isValidContact(incoming()) &&
@@ -121,7 +275,7 @@ service cloud.firestore {
           isOwner(userId) &&
           incoming().userId == existing().userId &&
           incoming().createdAt == existing().createdAt &&
-          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'phone', 'about', 'avatarColor', 'online', 'lastSeen', 'publicKeyFingerprint', 'updatedAt']);
+          incoming().diff(existing()).affectedKeys().hasOnly(['peerUid', 'name', 'phone', 'about', 'avatarColor', 'online', 'lastSeen', 'publicKeyFingerprint', 'updatedAt']);
 
         allow delete: if isValidId(userId) && isValidId(contactId) && isOwner(userId);
       }

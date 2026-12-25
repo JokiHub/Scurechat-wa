@@ -55,6 +55,8 @@ fun WalletDialog(
     var showCommissionDialog by remember { mutableStateOf(false) }
     var showAccountsDialog by remember { mutableStateOf(false) }
     var showDepositDisabledDialog by remember { mutableStateOf(false) }
+    var showDepositRequestDialog by remember { mutableStateOf(false) }
+    val adminConfig = remember { CuitCuitFeatureStore.loadAdminConfig(context) }
     var showConvertDialog by remember { mutableStateOf(false) }
     var showWithdrawDialog by remember { mutableStateOf(false) }
     var showGiftDialog by remember { mutableStateOf(false) }
@@ -164,7 +166,7 @@ fun WalletDialog(
                                     color = MaterialTheme.colorScheme.onPrimaryContainer
                                 )
                                 Text(
-                                    text = "Kurs 1 Koin = Rp${CuitCuitFeatureStore.COIN_TO_RUPIAH_RATE}",
+                                    text = "Kurs 1 Koin = Rp${adminConfig.coinToRupiahRate}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.78f)
                                 )
@@ -202,17 +204,27 @@ fun WalletDialog(
                             )
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
 
-                            // 3. Deposit Saldo (Sedang dinonaktifkan sementara)
+                            // 3. Deposit Saldo (mengikuti status di Panel Admin)
                             WalletMenuRow(
                                 icon = Icons.Outlined.AddCard,
-                                iconBg = Color(0xFFF3F4F6),
-                                iconTint = Color(0xFF6B7280),
+                                iconBg = if (adminConfig.depositEnabled) Color(0xFFDCFCE7) else Color(0xFFF3F4F6),
+                                iconTint = if (adminConfig.depositEnabled) Color(0xFF15803D) else Color(0xFF6B7280),
                                 title = "3. Deposit Saldo",
-                                subtitle = "Sedang dinonaktifkan sementara oleh pengelola",
-                                badgeText = "Nonaktif",
-                                badgeBg = Color(0xFFFEE2E2),
-                                badgeTint = Color(0xFFB91C1C),
-                                onClick = { showDepositDisabledDialog = true }
+                                subtitle = if (adminConfig.depositEnabled) {
+                                    "${adminConfig.depositBankName} • ${adminConfig.depositAccountNumber}"
+                                } else {
+                                    "Sedang dinonaktifkan sementara oleh pengelola"
+                                },
+                                badgeText = if (adminConfig.depositEnabled) "Aktif" else "Nonaktif",
+                                badgeBg = if (adminConfig.depositEnabled) Color(0xFFDCFCE7) else Color(0xFFFEE2E2),
+                                badgeTint = if (adminConfig.depositEnabled) Color(0xFF15803D) else Color(0xFFB91C1C),
+                                onClick = {
+                                    if (adminConfig.depositEnabled) {
+                                        showDepositRequestDialog = true
+                                    } else {
+                                        showDepositDisabledDialog = true
+                                    }
+                                }
                             )
                             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f))
 
@@ -347,6 +359,67 @@ fun WalletDialog(
                 Button(onClick = { showDepositDisabledDialog = false }) {
                     Text("Mengerti")
                 }
+            }
+        )
+    }
+
+    if (showDepositRequestDialog) {
+        var depositAmountInput by remember { mutableStateOf("") }
+        var senderNoteInput by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showDepositRequestDialog = false },
+            icon = { Icon(Icons.Outlined.AddCard, contentDescription = null, tint = Color(0xFF15803D)) },
+            title = { Text("Deposit Saldo Rupiah") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("${adminConfig.depositBankName} • ${adminConfig.depositAccountNumber}", style = MaterialTheme.typography.labelLarge, fontWeight = FontWeight.Bold)
+                            Text("a.n. ${adminConfig.depositAccountHolder.ifBlank { "-" }}", style = MaterialTheme.typography.bodySmall)
+                            if (adminConfig.depositSupportContact.isNotBlank()) {
+                                Text("Kontak: ${adminConfig.depositSupportContact}", style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
+                        }
+                    }
+                    OutlinedTextField(
+                        value = depositAmountInput,
+                        onValueChange = { depositAmountInput = it.filter(Char::isDigit) },
+                        label = { Text("Nominal Deposit (Rp)") },
+                        placeholder = { Text("Min. 10000") },
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    OutlinedTextField(
+                        value = senderNoteInput,
+                        onValueChange = { senderNoteInput = it },
+                        label = { Text("Nama Pengirim / Catatan (Opsional)") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val amt = depositAmountInput.toLongOrNull() ?: 0L
+                        val err = CuitCuitFeatureStore.requestDeposit(context, amt, senderNoteInput.trim())
+                        if (err != null) {
+                            Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
+                        } else {
+                            Toast.makeText(context, "Pengajuan deposit dikirim ke antrean admin", Toast.LENGTH_SHORT).show()
+                            showDepositRequestDialog = false
+                            refreshAll()
+                        }
+                    }
+                ) { Text("Ajukan Deposit") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showDepositRequestDialog = false }) { Text("Batal") }
             }
         )
     }
@@ -675,11 +748,17 @@ private fun ConvertCoinRupiahDialog(
     var coinToRupiah by remember { mutableStateOf(true) }
     var amountInput by remember { mutableStateOf("") }
 
+    val adminConfig = remember { CuitCuitFeatureStore.loadAdminConfig(context) }
+    val coinToRpRate = adminConfig.coinToRupiahRate.coerceAtLeast(1L)
+    val rpToCoinRate = adminConfig.rupiahToCoinRate.coerceAtLeast(1L)
     val parsedAmount = amountInput.filter { it.isDigit() }.toLongOrNull() ?: 0L
+    val bonusPct = if (!coinToRupiah) CuitCuitFeatureStore.getConversionBonusPercent(adminConfig, parsedAmount) else 0
     val estimatedResult = if (coinToRupiah) {
-        CuitCuitFeatureStore.formatRupiah(parsedAmount * CuitCuitFeatureStore.COIN_TO_RUPIAH_RATE)
+        CuitCuitFeatureStore.formatRupiah(parsedAmount * coinToRpRate)
     } else {
-        "${parsedAmount / CuitCuitFeatureStore.COIN_TO_RUPIAH_RATE} Koin"
+        val baseCoins = parsedAmount / rpToCoinRate
+        val bonusCoins = (baseCoins * bonusPct) / 100
+        if (bonusCoins > 0) "${baseCoins + bonusCoins} Koin (termasuk bonus +$bonusCoins)" else "$baseCoins Koin"
     }
 
     AlertDialog(
@@ -710,9 +789,9 @@ private fun ConvertCoinRupiahDialog(
                 }
                 Text(
                     text = if (coinToRupiah) {
-                        "Saldo Koin: $coinBalance • Kurs: 1 Koin = Rp${CuitCuitFeatureStore.COIN_TO_RUPIAH_RATE} (Min. ${CuitCuitFeatureStore.MIN_CONVERT_COINS} Koin)"
+                        "Saldo Koin: $coinBalance • Kurs: 1 Koin = Rp$coinToRpRate (Min. ${CuitCuitFeatureStore.MIN_CONVERT_COINS} Koin)"
                     } else {
-                        "Saldo Rupiah: ${CuitCuitFeatureStore.formatRupiah(rupiahBalance)} • Kurs: Rp${CuitCuitFeatureStore.COIN_TO_RUPIAH_RATE} = 1 Koin (Min. Rp${CuitCuitFeatureStore.MIN_CONVERT_RUPIAH})"
+                        "Saldo Rupiah: ${CuitCuitFeatureStore.formatRupiah(rupiahBalance)} • Kurs: Rp$rpToCoinRate = 1 Koin (Min. Rp${CuitCuitFeatureStore.MIN_CONVERT_RUPIAH})"
                     },
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
@@ -776,6 +855,7 @@ private fun WithdrawDialog(
     val context = LocalContext.current
     var selectedAccount by remember { mutableStateOf(accounts.firstOrNull()) }
     var amountInput by remember { mutableStateOf("") }
+    var showSecurityVerify by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -838,7 +918,7 @@ private fun WithdrawDialog(
                         modifier = Modifier.fillMaxWidth()
                     )
                     Text(
-                        "Penarikan akan masuk antrean verifikasi admin dengan status Menunggu.",
+                        "Penarikan memerlukan verifikasi PIN atau sidik jari sebelum masuk antrean admin.",
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -850,14 +930,15 @@ private fun WithdrawDialog(
                 enabled = accounts.isNotEmpty() && selectedAccount != null,
                 onClick = {
                     val amount = amountInput.toLongOrNull() ?: 0L
-                    val acc = selectedAccount ?: return@Button
-                    val err = CuitCuitFeatureStore.requestWithdraw(context, amount, acc)
-                    if (err != null) {
-                        Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
-                    } else {
-                        Toast.makeText(context, "Pengajuan penarikan masuk antrean verifikasi admin", Toast.LENGTH_SHORT).show()
-                        onRequested()
+                    if (amount < CuitCuitFeatureStore.MIN_WITHDRAW_RUPIAH) {
+                        Toast.makeText(context, "Minimum penarikan ${CuitCuitFeatureStore.formatRupiah(CuitCuitFeatureStore.MIN_WITHDRAW_RUPIAH)}", Toast.LENGTH_SHORT).show()
+                        return@Button
                     }
+                    if (amount + CuitCuitFeatureStore.WITHDRAW_ADMIN_FEE > rupiahBalance) {
+                        Toast.makeText(context, "Saldo tidak mencukupi termasuk biaya admin", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
+                    showSecurityVerify = true
                 }
             ) {
                 Text("Ajukan Penarikan")
@@ -867,6 +948,28 @@ private fun WithdrawDialog(
             TextButton(onClick = onDismiss) { Text("Batal") }
         }
     )
+
+    if (showSecurityVerify) {
+        val amount = amountInput.toLongOrNull() ?: 0L
+        val acc = selectedAccount
+        SecurityVerifyDialog(
+            title = "Verifikasi Penarikan Saldo",
+            subtitle = "Konfirmasi penarikan ${CuitCuitFeatureStore.formatRupiah(amount)} dengan sidik jari atau PIN 6 digit.",
+            onVerified = {
+                showSecurityVerify = false
+                if (acc != null) {
+                    val err = CuitCuitFeatureStore.requestWithdraw(context, amount, acc)
+                    if (err != null) {
+                        Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
+                    } else {
+                        Toast.makeText(context, "Pengajuan penarikan masuk antrean verifikasi admin", Toast.LENGTH_SHORT).show()
+                        onRequested()
+                    }
+                }
+            },
+            onDismiss = { showSecurityVerify = false }
+        )
+    }
 }
 
 @Composable
@@ -1019,6 +1122,7 @@ fun SendGiftDialog(
     val gifts = listOf("Kopi" to 250, "Mawar" to 500, "Bintang" to 1000, "Mahkota" to 2500)
     var selectedGift by remember { mutableStateOf(gifts.first()) }
     var target by remember { mutableStateOf(recipientName) }
+    var showSecurityVerify by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1027,7 +1131,7 @@ fun SendGiftDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    "Transaksi hadiah bersifat final dan langsung tercatat pada riwayat kedua pihak.",
+                    "Transaksi hadiah bersifat final dan memerlukan verifikasi sidik jari atau PIN 6 digit.",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
@@ -1074,23 +1178,17 @@ fun SendGiftDialog(
         confirmButton = {
             Button(
                 onClick = {
+                    val minGift = CuitCuitFeatureStore.loadAdminConfig(context).minSendGiftCoins.coerceAtLeast(1)
+                    if (selectedGift.second < minGift) {
+                        Toast.makeText(context, "Minimum kirim gift adalah $minGift koin", Toast.LENGTH_SHORT).show()
+                        return@Button
+                    }
                     val balance = CuitCuitFeatureStore.getCoinBalance(context)
                     if (balance < selectedGift.second) {
                         Toast.makeText(context, "Saldo koin tidak mencukupi", Toast.LENGTH_SHORT).show()
                         return@Button
                     }
-                    CuitCuitFeatureStore.recordTransaction(
-                        context = context,
-                        title = "Hadiah ${selectedGift.first} ke $target",
-                        amount = -selectedGift.second,
-                        bank = "Dompet",
-                        category = "Transfer / Gift",
-                        currency = "KOIN",
-                        status = "Berhasil"
-                    )
-                    Toast.makeText(context, "Hadiah ${selectedGift.first} terkirim!", Toast.LENGTH_SHORT).show()
-                    onSentDetails?.invoke(selectedGift.first, selectedGift.second)
-                    onSent()
+                    showSecurityVerify = true
                 }
             ) {
                 Text("Kirim")
@@ -1100,6 +1198,29 @@ fun SendGiftDialog(
             TextButton(onClick = onDismiss) { Text("Batal") }
         }
     )
+
+    if (showSecurityVerify) {
+        SecurityVerifyDialog(
+            title = "Verifikasi Kirim Gift",
+            subtitle = "Konfirmasi hadiah ${selectedGift.first} (${selectedGift.second} koin) ke $target dengan sidik jari atau PIN 6 digit.",
+            onVerified = {
+                showSecurityVerify = false
+                CuitCuitFeatureStore.recordTransaction(
+                    context = context,
+                    title = "Hadiah ${selectedGift.first} ke $target",
+                    amount = -selectedGift.second,
+                    bank = "Dompet",
+                    category = "Transfer / Gift",
+                    currency = "KOIN",
+                    status = "Berhasil"
+                )
+                Toast.makeText(context, "Hadiah ${selectedGift.first} terkirim!", Toast.LENGTH_SHORT).show()
+                onSentDetails?.invoke(selectedGift.first, selectedGift.second)
+                onSent()
+            },
+            onDismiss = { showSecurityVerify = false }
+        )
+    }
 }
 
 @Composable
@@ -1182,6 +1303,7 @@ fun QrScannerDialog(
     val context = LocalContext.current
     var codeInput by remember { mutableStateOf("") }
     var giftAmountInput by remember { mutableStateOf("250") }
+    var showQrSecurityVerify by remember { mutableStateOf(false) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -1245,17 +1367,7 @@ fun QrScannerDialog(
                         Toast.makeText(context, "Saldo koin tidak mencukupi untuk mengirim $amount koin", Toast.LENGTH_SHORT).show()
                         return@Button
                     }
-                    CuitCuitFeatureStore.recordTransaction(
-                        context = context,
-                        title = "QR Gift ke $target",
-                        amount = -amount,
-                        bank = "QR Gift",
-                        category = "Transfer / Gift",
-                        currency = "KOIN",
-                        status = "Berhasil"
-                    )
-                    Toast.makeText(context, "Berhasil mengirim $amount koin via QR Gift ke $target", Toast.LENGTH_SHORT).show()
-                    onDismiss()
+                    showQrSecurityVerify = true
                 }
             ) {
                 Text("Kirim Hadiah QR")
@@ -1265,6 +1377,30 @@ fun QrScannerDialog(
             TextButton(onClick = onDismiss) { Text("Tutup") }
         }
     )
+
+    if (showQrSecurityVerify) {
+        val target = codeInput.trim()
+        val amount = giftAmountInput.toIntOrNull() ?: 0
+        SecurityVerifyDialog(
+            title = "Verifikasi Hadiah QR",
+            subtitle = "Konfirmasi kirim $amount koin via QR Gift ke $target dengan sidik jari atau PIN 6 digit.",
+            onVerified = {
+                showQrSecurityVerify = false
+                CuitCuitFeatureStore.recordTransaction(
+                    context = context,
+                    title = "QR Gift ke $target",
+                    amount = -amount,
+                    bank = "QR Gift",
+                    category = "Transfer / Gift",
+                    currency = "KOIN",
+                    status = "Berhasil"
+                )
+                Toast.makeText(context, "Berhasil mengirim $amount koin via QR Gift ke $target", Toast.LENGTH_SHORT).show()
+                onDismiss()
+            },
+            onDismiss = { showQrSecurityVerify = false }
+        )
+    }
 }
 
 @Composable

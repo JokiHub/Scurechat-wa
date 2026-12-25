@@ -34,6 +34,7 @@ import androidx.compose.material.icons.outlined.Groups
 import androidx.compose.material.icons.outlined.HelpOutline
 import androidx.compose.material.icons.outlined.Menu
 import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material.icons.outlined.Shield
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -53,8 +54,8 @@ import androidx.compose.ui.unit.dp
 import com.example.R
 import com.example.data.CallEntity
 import com.example.data.ContactEntity
+import com.example.data.FirestoreDirectoryEntry
 import com.example.data.StatusEntity
-import com.example.utils.CuitCuitFeatureStore
 import com.example.utils.SearchUtils
 import kotlinx.coroutines.launch
 
@@ -69,7 +70,8 @@ private enum class MenuOverlayDialog {
     QR_CARD,
     QR_SCANNER,
     ADS_TEXT,
-    SUPPORT
+    SUPPORT,
+    ADMIN_PANEL
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -77,6 +79,11 @@ private enum class MenuOverlayDialog {
 fun MainChatScreen(
     contacts: List<ContactEntity>,
     unreadCounts: Map<String, Int> = emptyMap(),
+    directoryResults: List<FirestoreDirectoryEntry> = emptyList(),
+    directoryAll: List<FirestoreDirectoryEntry> = emptyList(),
+    isSearchingDirectory: Boolean = false,
+    onSearchDirectory: (String) -> Unit = {},
+    onSelectDirectoryEntry: (FirestoreDirectoryEntry) -> Unit = {},
     statuses: List<StatusEntity>,
     calls: List<CallEntity>,
     onContactClick: (ContactEntity) -> Unit,
@@ -101,6 +108,9 @@ fun MainChatScreen(
     var prefillContactPhone by remember { mutableStateOf("") }
     val searchFocusRequester = remember { FocusRequester() }
     val keyboardController = LocalSoftwareKeyboardController.current
+    LaunchedEffect(searchQuery) {
+        onSearchDirectory(searchQuery)
+    }
     LaunchedEffect(isSearchActive, selectedTab) {
         if (isSearchActive && selectedTab == 0) {
             kotlinx.coroutines.delay(100)
@@ -212,6 +222,14 @@ fun MainChatScreen(
                     }
                 )
                 DrawerMenuRow(
+                    icon = Icons.Outlined.Shield,
+                    label = "Panel Admin",
+                    onClick = {
+                        scope.launch { drawerState.close() }
+                        activeOverlayDialog = MenuOverlayDialog.ADMIN_PANEL
+                    }
+                )
+                DrawerMenuRow(
                     icon = Icons.Outlined.Settings,
                     label = "Pengaturan",
                     onClick = {
@@ -237,7 +255,6 @@ fun MainChatScreen(
                     tint = Color(0xFFC24141),
                     onClick = {
                         scope.launch { drawerState.close() }
-                        CuitCuitFeatureStore.setAuthSession(context, false)
                         Toast.makeText(context, "Berhasil keluar", Toast.LENGTH_SHORT).show()
                         onLogout()
                     }
@@ -538,6 +555,9 @@ fun MainChatScreen(
                         0 -> ChatsTab(
                             contacts = filteredContacts,
                             unreadCounts = unreadCounts,
+                            directoryResults = directoryResults,
+                            isSearchingDirectory = isSearchingDirectory,
+                            onSelectDirectoryEntry = onSelectDirectoryEntry,
                             onContactClick = onContactClick,
                             onAvatarClick = { contact -> profileDialogContact = contact },
                             isSearching = searchQuery.isNotBlank(),
@@ -580,9 +600,11 @@ fun MainChatScreen(
     if (showContactSyncDialog) {
         DeviceContactSyncDialog(
             registeredContacts = contacts,
+            directoryEntries = directoryAll,
             modeLabel = "Mulai Obrolan • Sinkron Kontak",
             onDismiss = { showContactSyncDialog = false },
             onSelectRegisteredChat = { contact -> onContactClick(contact) },
+            onSelectDirectoryEntry = { entry -> onSelectDirectoryEntry(entry) },
             onAddManualClick = { showNewContactDialog = true }
         )
     }
@@ -617,7 +639,7 @@ fun MainChatScreen(
             title = { Text("Tentang Enkripsi Lokal") },
             text = {
                 Text(
-                    "Semua pesan di CuitCuit dienkripsi secara lokal menggunakan AES-256 sebelum disimpan ke database Room perangkat Anda. Tidak ada data yang diunggah ke cloud.",
+                    "Semua pesan di CuitCuit dienkripsi dengan AES-256 sebelum dikirim dan disinkronkan secara aman melalui Cloud Firestore antar akun terdaftar.",
                     style = MaterialTheme.typography.bodyMedium
                 )
             },
@@ -648,6 +670,12 @@ fun MainChatScreen(
         }
         MenuOverlayDialog.SUPPORT -> {
             HelpSupportDialog(onDismiss = { activeOverlayDialog = null })
+        }
+        MenuOverlayDialog.ADMIN_PANEL -> {
+            AdminPanelDialog(
+                totalContacts = contacts.size,
+                onDismiss = { activeOverlayDialog = null }
+            )
         }
         null -> Unit
     }

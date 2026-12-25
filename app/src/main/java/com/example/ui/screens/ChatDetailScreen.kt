@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import android.Manifest
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.BackHandler
@@ -9,6 +11,7 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
@@ -21,6 +24,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.automirrored.filled.InsertDriveFile
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AttachFile
 import androidx.compose.material.icons.filled.Check
@@ -29,6 +33,8 @@ import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.outlined.CardGiftcard
 import androidx.compose.material.icons.outlined.Close
@@ -53,10 +59,15 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
+import com.example.data.ChatMessageItem
 import com.example.data.ContactEntity
-import com.example.data.MessageEntity
+import com.example.data.SharedMessagePayload
 import com.example.ui.theme.AvatarColors
+import com.example.utils.MediaAttachmentUtils
 import com.example.utils.SettingsPrefs
+import com.example.utils.VoiceNotePlayer
+import com.example.utils.VoiceNoteRecorder
 import kotlinx.coroutines.delay
 import kotlin.math.abs
 
@@ -64,10 +75,10 @@ import kotlin.math.abs
 @Composable
 fun ChatDetailScreen(
     contact: ContactEntity,
-    messages: List<MessageEntity>,
+    messages: List<ChatMessageItem>,
     showRawCiphertext: Boolean,
     onBack: () -> Unit,
-    onSendMessage: (String) -> Unit,
+    onSendRichMessage: (SharedMessagePayload) -> Unit,
     onToggleCiphertext: () -> Unit,
     onStartCall: (Boolean) -> Unit,
     onClearChat: () -> Unit
@@ -104,9 +115,20 @@ fun ChatDetailScreen(
     var showEmojiPicker by remember { mutableStateOf(false) }
     var pinnedMessage by remember { mutableStateOf<String?>(null) }
 
-    // Voice note recording state
+    // Real voice note recorder & player
+    val voiceRecorder = remember { VoiceNoteRecorder(context) }
+    val voicePlayer = remember { VoiceNotePlayer(context) }
+    var playingMsgId by remember { mutableStateOf<Long?>(null) }
     var isRecording by remember { mutableStateOf(false) }
     var recordSeconds by remember { mutableStateOf(0) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            voiceRecorder.stopAndDiscard()
+            voicePlayer.stop()
+        }
+    }
+
     LaunchedEffect(isRecording) {
         if (isRecording) {
             recordSeconds = 0
@@ -117,19 +139,53 @@ fun ChatDetailScreen(
         }
     }
 
+    val audioPermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            val started = voiceRecorder.start()
+            if (started) {
+                isRecording = true
+            } else {
+                Toast.makeText(context, "Gagal mengakses mikrofon perangkat.", Toast.LENGTH_SHORT).show()
+            }
+        } else {
+            Toast.makeText(context, "Izin mikrofon diperlukan untuk merekam pesan suara.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     val filePicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.GetContent()
     ) { uri: Uri? ->
         if (uri != null) {
-            val fileLabel = uri.lastPathSegment?.substringAfterLast("/") ?: "lampiran_media"
-            onSendMessage("[Lampiran File: $fileLabel]")
-            Toast.makeText(context, "Lampiran dikirim", Toast.LENGTH_SHORT).show()
+            val attachment = MediaAttachmentUtils.readPickedFile(context, uri)
+            val label = if (attachment.includedInline) {
+                "📎 ${attachment.name} (${attachment.sizeLabel})"
+            } else {
+                "📎 ${attachment.name} (${attachment.sizeLabel} • melebihi batas kirim langsung 280 KB)"
+            }
+            onSendRichMessage(
+                SharedMessagePayload(
+                    msgType = "file",
+                    text = label,
+                    mediaName = attachment.name,
+                    mediaSize = attachment.sizeLabel,
+                    mediaMime = attachment.mimeType,
+                    mediaBase64 = attachment.base64Data
+                )
+            )
+            val toastMsg = if (attachment.includedInline) {
+                "File ${attachment.name} dikirim"
+            } else {
+                "Info file terkirim (data > 280 KB tidak disertakan langsung)"
+            }
+            Toast.makeText(context, toastMsg, Toast.LENGTH_LONG).show()
         }
     }
 
     fun submitMessage() {
         if (textInput.isNotBlank()) {
-            onSendMessage(textInput)
+            onSendRichMessage(SharedMessagePayload(msgType = "text", text = textInput))
             textInput = ""
             showEmojiPicker = false
         }
@@ -379,7 +435,8 @@ fun ChatDetailScreen(
                         }
                     }
 
-                    items(messages) { message ->
+                    items(messages) { item ->
+                        val message = item.entity
                         val isMe = message.senderId == "me"
                         val timeStr = android.text.format.DateFormat.format("HH:mm", message.timestamp).toString()
                         val displayContent = if (showRawCiphertext) message.ciphertext else message.plaintextPreview
@@ -394,10 +451,13 @@ fun ChatDetailScreen(
                         )
 
                         val isGiftMsg = !showRawCiphertext && (
-                            message.plaintextPreview.startsWith("🎁") ||
+                            item.msgType == "gift" ||
+                                message.plaintextPreview.startsWith("🎁") ||
                                 message.plaintextPreview.contains("Mengirim gift", ignoreCase = true) ||
                                 message.plaintextPreview.contains("Mengirim Hadiah Koin", ignoreCase = true)
                         )
+                        val isVoiceMsg = !showRawCiphertext && (item.msgType == "voice" || message.plaintextPreview.startsWith("[Pesan Suara"))
+                        val isFileMsg = !showRawCiphertext && (item.msgType == "file" || message.plaintextPreview.startsWith("📎"))
                         val giftTimeStr = timeStr.replace(":", ".")
 
                         if (isGiftMsg) {
@@ -474,7 +534,7 @@ fun ChatDetailScreen(
                                             )
                                             if (isMe) {
                                                 MessageStatusCheckmark(
-                                                    status = message.status,
+                                                    status = item.deliveryStatus,
                                                     dimColor = Color(0xFF452406).copy(alpha = 0.55f)
                                                 )
                                             }
@@ -499,27 +559,133 @@ fun ChatDetailScreen(
                                     }
                             ) {
                                 Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)) {
-                                    if (showRawCiphertext) {
-                                        Text(
-                                            text = "CIPHERTEXT (Encrypted in DB):",
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = MaterialTheme.colorScheme.primary
-                                        )
-                                        Spacer(modifier = Modifier.height(2.dp))
-                                        Text(
-                                            text = displayContent,
-                                            style = MaterialTheme.typography.bodySmall.copy(
-                                                fontFamily = FontFamily.Monospace,
-                                                fontSize = (messageFontSize.value - 1.5f).sp
-                                            ),
-                                            color = if (isMe) bubbleOutTextColor else bubbleInTextColor
-                                        )
-                                    } else {
-                                        Text(
-                                            text = displayContent,
-                                            style = MaterialTheme.typography.bodyMedium.copy(fontSize = messageFontSize),
-                                            color = if (isMe) bubbleOutTextColor else bubbleInTextColor
-                                        )
+                                    when {
+                                        showRawCiphertext -> {
+                                            Text(
+                                                text = "CIPHERTEXT (Encrypted in DB):",
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary
+                                            )
+                                            Spacer(modifier = Modifier.height(2.dp))
+                                            Text(
+                                                text = displayContent,
+                                                style = MaterialTheme.typography.bodySmall.copy(
+                                                    fontFamily = FontFamily.Monospace,
+                                                    fontSize = (messageFontSize.value - 1.5f).sp
+                                                ),
+                                                color = if (isMe) bubbleOutTextColor else bubbleInTextColor
+                                            )
+                                        }
+                                        isVoiceMsg -> {
+                                            val isPlaying = playingMsgId == message.id
+                                            val hasAudio = item.mediaBase64.isNotBlank()
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                FilledIconButton(
+                                                    onClick = {
+                                                        if (isPlaying) {
+                                                            voicePlayer.stop()
+                                                            playingMsgId = null
+                                                        } else if (hasAudio) {
+                                                            playingMsgId = message.id
+                                                            voicePlayer.playBase64(
+                                                                fileName = item.mediaName.ifBlank { "voice.m4a" },
+                                                                base64Data = item.mediaBase64,
+                                                                onComplete = { playingMsgId = null },
+                                                                onError = { err ->
+                                                                    playingMsgId = null
+                                                                    Toast.makeText(context, err, Toast.LENGTH_SHORT).show()
+                                                                }
+                                                            )
+                                                        } else {
+                                                            Toast.makeText(context, "Audio tidak tersedia (rekaman terlalu besar).", Toast.LENGTH_SHORT).show()
+                                                        }
+                                                    },
+                                                    modifier = Modifier.size(38.dp),
+                                                    colors = IconButtonDefaults.filledIconButtonColors(
+                                                        containerColor = MaterialTheme.colorScheme.primary,
+                                                        contentColor = Color.White
+                                                    )
+                                                ) {
+                                                    Icon(
+                                                        imageVector = if (isPlaying) Icons.Default.Stop else Icons.Default.PlayArrow,
+                                                        contentDescription = if (isPlaying) "Berhenti" else "Putar pesan suara",
+                                                        modifier = Modifier.size(20.dp)
+                                                    )
+                                                }
+                                                Column {
+                                                    Text(
+                                                        text = displayContent,
+                                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                                            fontSize = messageFontSize,
+                                                            fontWeight = FontWeight.Medium
+                                                        ),
+                                                        color = if (isMe) bubbleOutTextColor else bubbleInTextColor
+                                                    )
+                                                    Text(
+                                                        text = if (hasAudio) {
+                                                            if (isPlaying) "Memutar..." else "Ketuk putar • ${item.mediaSize}"
+                                                        } else "Metadata saja",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = if (isMe) bubbleOutTextColor.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        isFileMsg -> {
+                                            val hasFileData = item.mediaBase64.isNotBlank()
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                                modifier = Modifier
+                                                    .clip(RoundedCornerShape(8.dp))
+                                                    .clickable(enabled = hasFileData) {
+                                                        val saved = MediaAttachmentUtils.saveBase64ToCache(
+                                                            context = context,
+                                                            fileName = item.mediaName.ifBlank { "lampiran" },
+                                                            base64Data = item.mediaBase64
+                                                        )
+                                                        if (saved != null) {
+                                                            Toast.makeText(context, "File disimpan: ${saved.name}", Toast.LENGTH_LONG).show()
+                                                        } else {
+                                                            Toast.makeText(context, "Gagal menyimpan file.", Toast.LENGTH_SHORT).show()
+                                                        }
+                                                    }
+                                            ) {
+                                                Icon(
+                                                    imageVector = Icons.AutoMirrored.Filled.InsertDriveFile,
+                                                    contentDescription = null,
+                                                    tint = if (isMe) bubbleOutTextColor else MaterialTheme.colorScheme.primary,
+                                                    modifier = Modifier.size(26.dp)
+                                                )
+                                                Column {
+                                                    Text(
+                                                        text = item.mediaName.ifBlank { displayContent },
+                                                        style = MaterialTheme.typography.bodyMedium.copy(
+                                                            fontSize = messageFontSize,
+                                                            fontWeight = FontWeight.SemiBold
+                                                        ),
+                                                        color = if (isMe) bubbleOutTextColor else bubbleInTextColor,
+                                                        maxLines = 2,
+                                                        overflow = TextOverflow.Ellipsis
+                                                    )
+                                                    Text(
+                                                        text = if (hasFileData) "${item.mediaSize} • Ketuk untuk simpan" else "${item.mediaSize} • >280 KB (info saja)",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = if (isMe) bubbleOutTextColor.copy(alpha = 0.72f) else MaterialTheme.colorScheme.onSurfaceVariant
+                                                    )
+                                                }
+                                            }
+                                        }
+                                        else -> {
+                                            Text(
+                                                text = displayContent,
+                                                style = MaterialTheme.typography.bodyMedium.copy(fontSize = messageFontSize),
+                                                color = if (isMe) bubbleOutTextColor else bubbleInTextColor
+                                            )
+                                        }
                                     }
 
                                     // Automatic Link Preview Card
@@ -573,7 +739,7 @@ fun ChatDetailScreen(
                                         )
                                         if (isMe) {
                                             MessageStatusCheckmark(
-                                                status = message.status,
+                                                status = item.deliveryStatus,
                                                 dimColor = bubbleOutTextColor.copy(alpha = 0.45f)
                                             )
                                         }
@@ -705,7 +871,22 @@ fun ChatDetailScreen(
 
                     if (textInput.isBlank() && !isRecording) {
                         FilledIconButton(
-                            onClick = { isRecording = true },
+                            onClick = {
+                                val hasMic = ContextCompat.checkSelfPermission(
+                                    context,
+                                    Manifest.permission.RECORD_AUDIO
+                                ) == PackageManager.PERMISSION_GRANTED
+                                if (hasMic) {
+                                    val started = voiceRecorder.start()
+                                    if (started) {
+                                        isRecording = true
+                                    } else {
+                                        Toast.makeText(context, "Gagal mengakses mikrofon perangkat.", Toast.LENGTH_SHORT).show()
+                                    }
+                                } else {
+                                    audioPermissionLauncher.launch(Manifest.permission.RECORD_AUDIO)
+                                }
+                            },
                             shape = CircleShape,
                             colors = IconButtonDefaults.filledIconButtonColors(
                                 containerColor = MaterialTheme.colorScheme.primary,
@@ -720,8 +901,23 @@ fun ChatDetailScreen(
                             onClick = {
                                 isRecording = false
                                 val dur = String.format("%02d:%02d", recordSeconds / 60, recordSeconds % 60)
-                                onSendMessage("[Pesan Suara • $dur]")
-                                Toast.makeText(context, "Pesan suara terkirim", Toast.LENGTH_SHORT).show()
+                                val recorded = voiceRecorder.stopAndEncode()
+                                if (recorded != null) {
+                                    onSendRichMessage(
+                                        SharedMessagePayload(
+                                            msgType = "voice",
+                                            text = "[Pesan Suara • $dur]",
+                                            mediaName = recorded.name,
+                                            mediaSize = dur,
+                                            mediaMime = recorded.mimeType,
+                                            mediaBase64 = recorded.base64Data
+                                        )
+                                    )
+                                    val msg = if (recorded.includedInline) "Pesan suara terkirim" else "Pesan suara terlalu panjang (>280 KB)"
+                                    Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
+                                } else {
+                                    Toast.makeText(context, "Rekaman suara terlalu pendek atau gagal.", Toast.LENGTH_SHORT).show()
+                                }
                             },
                             shape = CircleShape,
                             colors = IconButtonDefaults.filledIconButtonColors(
@@ -792,7 +988,14 @@ fun ChatDetailScreen(
             onDismiss = { showGiftDialog = false },
             onSent = { showGiftDialog = false },
             onSentDetails = { giftName, coins ->
-                onSendMessage("🎁 Mengirim gift $giftName sebesar $coins Koin")
+                onSendRichMessage(
+                    SharedMessagePayload(
+                        msgType = "gift",
+                        text = "🎁 Mengirim gift $giftName sebesar $coins Koin",
+                        mediaName = giftName,
+                        giftCoins = coins.toLong()
+                    )
+                )
             }
         )
     }
@@ -804,14 +1007,23 @@ private fun MessageStatusCheckmark(
     status: String,
     dimColor: Color
 ) {
+    if (status == "local_only") {
+        Text(
+            text = "Lokal",
+            style = MaterialTheme.typography.labelSmall,
+            color = dimColor,
+            fontSize = 10.sp
+        )
+        return
+    }
     val icon = when (status.lowercase()) {
         "delivered", "read" -> Icons.Default.DoneAll
         else -> Icons.Default.Check
     }
     val tint = when (status.lowercase()) {
-        "read" -> Color(0xFF34B7F1) // Centang 2 menyala: masuk & sudah dibuka
-        "delivered" -> dimColor     // Centang 2 gelap: masuk tapi belum dibuka
-        else -> dimColor            // Centang 1 gelap: di luar jaringan / belum masuk
+        "read" -> Color(0xFF34B7F1)
+        "delivered" -> dimColor
+        else -> dimColor
     }
     Icon(
         imageVector = icon,
