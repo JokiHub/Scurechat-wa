@@ -1,0 +1,72 @@
+package com.example
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.*
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.ui.ChatViewModel
+import com.example.ui.screens.CallScreen
+import com.example.ui.screens.ChatDetailScreen
+import com.example.ui.screens.MainChatScreen
+import com.example.ui.theme.SecureChatTheme
+
+class MainActivity : ComponentActivity() {
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        setContent {
+            SecureChatTheme {
+                val viewModel: ChatViewModel = viewModel()
+                val contacts by viewModel.contacts.collectAsStateWithLifecycle()
+                val statuses by viewModel.statuses.collectAsStateWithLifecycle()
+                val calls by viewModel.calls.collectAsStateWithLifecycle()
+                val selectedChatId by viewModel.selectedChatId.collectAsStateWithLifecycle()
+                val messages by viewModel.messages.collectAsStateWithLifecycle()
+                val showRawCiphertext by viewModel.showRawCiphertext.collectAsStateWithLifecycle()
+                val activeCallContact by viewModel.activeCallContact.collectAsStateWithLifecycle()
+
+                val activeContact = contacts.find { it.id == selectedChatId }
+
+                when {
+                    activeCallContact != null -> {
+                        CallScreen(
+                            contact = activeCallContact!!,
+                            onEndCall = { viewModel.endCall() }
+                        )
+                    }
+                    selectedChatId != null && activeContact != null -> {
+                        ChatDetailScreen(
+                            contact = activeContact,
+                            messages = messages,
+                            showRawCiphertext = showRawCiphertext,
+                            onBack = { viewModel.selectChat(null) },
+                            onSendMessage = { text -> viewModel.sendMessage(text) },
+                            onToggleCiphertext = { viewModel.toggleRawCiphertext() },
+                            onStartCall = { isVideo -> viewModel.startCall(activeContact, isVideo) },
+                            onClearChat = { viewModel.clearChat(activeContact.id) }
+                        )
+                    }
+                    else -> {
+                        MainChatScreen(
+                            contacts = contacts,
+                            statuses = statuses,
+                            calls = calls,
+                            onContactClick = { contact -> viewModel.selectChat(contact.id) },
+                            onAddContact = { name, phone, about -> viewModel.addContact(name, phone, about) },
+                            onPostStatus = { text -> viewModel.postStatus(text) },
+                            onCallClick = { contactId, _, isVideo ->
+                                val contact = contacts.find { it.id == contactId }
+                                if (contact != null) {
+                                    viewModel.startCall(contact, isVideo)
+                                }
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
