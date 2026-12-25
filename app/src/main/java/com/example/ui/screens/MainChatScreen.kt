@@ -85,6 +85,7 @@ fun MainChatScreen(
     var selectedTab by remember { mutableStateOf(0) } // 0=Chat,1=Status,2=Panggilan,3=Grup,4=Pengaturan (via Menu)
     var showMenu by remember { mutableStateOf(false) }
     var showNewContactDialog by remember { mutableStateOf(false) }
+    var showContactSyncDialog by remember { mutableStateOf(false) }
     var showEncryptionAboutDialog by remember { mutableStateOf(false) }
     var isSearchActive by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
@@ -217,6 +218,7 @@ fun MainChatScreen(
                     tint = Color(0xFFC24141),
                     onClick = {
                         scope.launch { drawerState.close() }
+                        CuitCuitFeatureStore.setAuthSession(context, false)
                         Toast.makeText(context, "Berhasil keluar", Toast.LENGTH_SHORT).show()
                         onLogout()
                     }
@@ -491,7 +493,7 @@ fun MainChatScreen(
                             contacts = filteredContacts,
                             onContactClick = onContactClick,
                             isSearching = searchQuery.isNotBlank(),
-                            onStartNewChat = { showNewContactDialog = true }
+                            onStartNewChat = { showContactSyncDialog = true }
                         )
                         1 -> StatusTab(
                             statuses = statuses,
@@ -499,7 +501,8 @@ fun MainChatScreen(
                         )
                         2 -> CallsTab(
                             calls = calls,
-                            onCallClick = onCallClick
+                            onCallClick = onCallClick,
+                            registeredContacts = contacts
                         )
                         3 -> GroupPageTab()
                         4 -> SettingsTab(
@@ -511,6 +514,16 @@ fun MainChatScreen(
                 }
             }
         }
+    }
+
+    if (showContactSyncDialog) {
+        DeviceContactSyncDialog(
+            registeredContacts = contacts,
+            modeLabel = "Mulai Obrolan • Sinkron Kontak",
+            onDismiss = { showContactSyncDialog = false },
+            onSelectRegisteredChat = { contact -> onContactClick(contact) },
+            onAddManualClick = { showNewContactDialog = true }
+        )
     }
 
     if (showNewContactDialog) {

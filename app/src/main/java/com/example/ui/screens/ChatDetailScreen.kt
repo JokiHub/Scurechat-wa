@@ -40,6 +40,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -390,7 +391,85 @@ fun ChatDetailScreen(
                             bottomEnd = if (isMe) 4.dp else 16.dp
                         )
 
-                        Box(
+                        val isGiftMsg = !showRawCiphertext && (
+                            message.plaintextPreview.startsWith("🎁") ||
+                                message.plaintextPreview.contains("Mengirim gift", ignoreCase = true) ||
+                                message.plaintextPreview.contains("Mengirim Hadiah Koin", ignoreCase = true)
+                        )
+                        val giftTimeStr = timeStr.replace(":", ".")
+
+                        if (isGiftMsg) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                horizontalArrangement = if (isMe) Arrangement.End else Arrangement.Start,
+                                verticalAlignment = Alignment.Bottom
+                            ) {
+                                if (!isMe) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.primaryContainer),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = contact.name.take(1).uppercase(),
+                                            style = MaterialTheme.typography.labelLarge,
+                                            fontWeight = FontWeight.Bold,
+                                            color = MaterialTheme.colorScheme.primary
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                }
+
+                                Box(
+                                    modifier = Modifier
+                                        .widthIn(min = 210.dp, max = 300.dp)
+                                        .shadow(
+                                            elevation = 10.dp,
+                                            shape = RoundedCornerShape(16.dp),
+                                            ambientColor = Color(0xFFF59E0B),
+                                            spotColor = Color(0xFFFACC15)
+                                        )
+                                        .clip(RoundedCornerShape(16.dp))
+                                        .background(
+                                            brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                                colors = listOf(
+                                                    Color(0xFFB45309),
+                                                    Color(0xFFF59E0B),
+                                                    Color(0xFFFDE047)
+                                                )
+                                            )
+                                        )
+                                        .border(1.dp, Color(0xFFFCD34D), RoundedCornerShape(16.dp))
+                                        .clickable {
+                                            pinnedMessage = message.plaintextPreview
+                                            Toast.makeText(context, "Pesan gift disematkan", Toast.LENGTH_SHORT).show()
+                                        }
+                                        .padding(horizontal = 14.dp, vertical = 12.dp)
+                                ) {
+                                    Column(modifier = Modifier.fillMaxWidth()) {
+                                        Text(
+                                            text = message.plaintextPreview,
+                                            style = MaterialTheme.typography.bodyMedium.copy(
+                                                fontSize = messageFontSize,
+                                                fontWeight = FontWeight.Bold
+                                            ),
+                                            color = Color(0xFF291704)
+                                        )
+                                        Spacer(modifier = Modifier.height(4.dp))
+                                        Text(
+                                            text = giftTimeStr,
+                                            style = MaterialTheme.typography.labelSmall,
+                                            color = Color(0xFF452406).copy(alpha = 0.78f),
+                                            modifier = Modifier.align(Alignment.End)
+                                        )
+                                    }
+                                }
+                            }
+                        } else Box(
                             modifier = Modifier.fillMaxWidth(),
                             contentAlignment = if (isMe) Alignment.CenterEnd else Alignment.CenterStart
                         ) {
@@ -534,30 +613,62 @@ fun ChatDetailScreen(
                         .fillMaxWidth()
                         .padding(horizontal = 8.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
+                    IconButton(
+                        onClick = { filePicker.launch("*/*") },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AttachFile,
+                            contentDescription = "Lampirkan file",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    IconButton(
+                        onClick = { showEmojiPicker = !showEmojiPicker },
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Mood,
+                            contentDescription = "Emoji",
+                            tint = if (showEmojiPicker) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(21.dp)
+                        )
+                    }
+                    // Tombol Gift emas bercahaya seperti referensi
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .shadow(
+                                elevation = 8.dp,
+                                shape = RoundedCornerShape(12.dp),
+                                ambientColor = Color(0xFFF59E0B),
+                                spotColor = Color(0xFFFACC15)
+                            )
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                brush = androidx.compose.ui.graphics.Brush.horizontalGradient(
+                                    colors = listOf(Color(0xFFF59E0B), Color(0xFFFDE047))
+                                )
+                            )
+                            .border(1.dp, Color(0xFFFCD34D), RoundedCornerShape(12.dp))
+                            .clickable { showGiftDialog = true },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.CardGiftcard,
+                            contentDescription = "Kirim Gift",
+                            tint = Color(0xFF3B1E02),
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(2.dp))
                     OutlinedTextField(
                         value = if (isRecording) "Merekam suara... ${String.format("%02d:%02d", recordSeconds / 60, recordSeconds % 60)}" else textInput,
                         onValueChange = { if (!isRecording) textInput = it },
-                        placeholder = { Text("Ketik pesan...") },
-                        leadingIcon = {
-                            IconButton(onClick = { showEmojiPicker = !showEmojiPicker }) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Mood,
-                                    contentDescription = "Emoji",
-                                    tint = if (showEmojiPicker) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        },
-                        trailingIcon = {
-                            IconButton(onClick = { filePicker.launch("*/*") }) {
-                                Icon(
-                                    imageVector = Icons.Default.AttachFile,
-                                    contentDescription = "Lampirkan file",
-                                    tint = MaterialTheme.colorScheme.onSurfaceVariant
-                                )
-                            }
-                        },
+                        placeholder = { Text("Tulis pesan...") },
                         keyboardOptions = KeyboardOptions(
                             imeAction = if (appSettings.enterToSend) ImeAction.Send else ImeAction.Default
                         ),
@@ -657,9 +768,9 @@ fun ChatDetailScreen(
         SendGiftDialog(
             recipientName = contact.name,
             onDismiss = { showGiftDialog = false },
-            onSent = {
-                onSendMessage("[Mengirim Hadiah Koin ke ${contact.name}]")
-                showGiftDialog = false
+            onSent = { showGiftDialog = false },
+            onSentDetails = { giftName, coins ->
+                onSendMessage("🎁 Mengirim gift $giftName sebesar $coins Koin")
             }
         )
     }

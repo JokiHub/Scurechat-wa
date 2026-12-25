@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.example.data.CallEntity
+import com.example.data.ContactEntity
 import com.example.ui.theme.AvatarColors
 import kotlin.math.abs
 
@@ -54,10 +55,12 @@ private fun readDeviceContactCount(context: Context): Int {
 @Composable
 fun CallsTab(
     calls: List<CallEntity>,
-    onCallClick: (String, String, Boolean) -> Unit
+    onCallClick: (String, String, Boolean) -> Unit,
+    registeredContacts: List<ContactEntity> = emptyList()
 ) {
     val context = LocalContext.current
     var showGroupCallDialog by remember { mutableStateOf(false) }
+    var showSyncContactsDialog by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var refreshTick by remember { mutableStateOf(0) }
 
@@ -93,18 +96,7 @@ fun CallsTab(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Button(
-                onClick = {
-                    val hasPerm = ContextCompat.checkSelfPermission(
-                        context,
-                        Manifest.permission.READ_CONTACTS
-                    ) == PackageManager.PERMISSION_GRANTED
-                    if (hasPerm) {
-                        val count = readDeviceContactCount(context)
-                        Toast.makeText(context, "Sinkron selesai: $count kontak ditemukan", Toast.LENGTH_SHORT).show()
-                    } else {
-                        contactPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
-                    }
-                },
+                onClick = { showSyncContactsDialog = true },
                 shape = RoundedCornerShape(10.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
                 contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp)
@@ -321,6 +313,15 @@ fun CallsTab(
                 }
             }
         }
+    }
+
+    if (showSyncContactsDialog) {
+        DeviceContactSyncDialog(
+            registeredContacts = registeredContacts,
+            modeLabel = "Sinkron Kontak Perangkat",
+            onDismiss = { showSyncContactsDialog = false },
+            onSelectRegisteredCall = onCallClick
+        )
     }
 
     if (showGroupCallDialog) {

@@ -1008,7 +1008,8 @@ private fun TransactionHistoryDialog(
 fun SendGiftDialog(
     recipientName: String,
     onDismiss: () -> Unit,
-    onSent: () -> Unit = onDismiss
+    onSent: () -> Unit = onDismiss,
+    onSentDetails: ((String, Int) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val gifts = listOf("Kopi" to 250, "Mawar" to 500, "Bintang" to 1000, "Mahkota" to 2500)
@@ -1084,6 +1085,7 @@ fun SendGiftDialog(
                         status = "Berhasil"
                     )
                     Toast.makeText(context, "Hadiah ${selectedGift.first} terkirim!", Toast.LENGTH_SHORT).show()
+                    onSentDetails?.invoke(selectedGift.first, selectedGift.second)
                     onSent()
                 }
             ) {
