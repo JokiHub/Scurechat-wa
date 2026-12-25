@@ -126,6 +126,7 @@ class MainActivity : ComponentActivity() {
                             onAuthenticated = { displayName, bio, _ ->
                                 pendingDisplayName = displayName
                                 pendingBio = bio
+<<<<<<< HEAD
                                 val authUser = Firebase.auth.currentUser
                                 currentUser = authUser
                                 if (authUser != null) {
@@ -136,6 +137,10 @@ class MainActivity : ComponentActivity() {
                                 }
                                 themeMode = currentSettings.themeMode
                                 themePresetId = currentSettings.themePresetId
+=======
+                                currentUser = Firebase.auth.currentUser
+                                currentSettings = SettingsPrefs.loadSettings(context)
+>>>>>>> 23cc560e8abf3ac4200029605fcb086485cb91c7
                             }
                         )
                     }
