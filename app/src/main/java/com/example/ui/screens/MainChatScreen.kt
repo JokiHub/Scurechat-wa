@@ -491,7 +491,8 @@ fun MainChatScreen(
                         0 -> ChatsTab(
                             contacts = filteredContacts,
                             onContactClick = onContactClick,
-                            isSearching = searchQuery.isNotBlank()
+                            isSearching = searchQuery.isNotBlank(),
+                            onStartNewChat = { showNewContactDialog = true }
                         )
                         1 -> StatusTab(
                             statuses = statuses,

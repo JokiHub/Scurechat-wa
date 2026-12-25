@@ -1,6 +1,9 @@
 package com.example.ui.screens
 
+import androidx.compose.animation.core.*
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,69 +13,268 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.ChatBubbleOutline
+import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.SearchOff
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.example.R
 import com.example.data.ContactEntity
 import com.example.ui.theme.AvatarColors
 import com.example.ui.theme.WhatsAppGreen
+import com.example.utils.SettingsPrefs
 import kotlin.math.abs
+import kotlin.math.sin
 
 @Composable
 fun ChatsTab(
     contacts: List<ContactEntity>,
     onContactClick: (ContactEntity) -> Unit,
-    isSearching: Boolean = false
+    isSearching: Boolean = false,
+    onStartNewChat: () -> Unit = {}
 ) {
     if (contacts.isEmpty()) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(32.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+        if (isSearching) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(32.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Box(
-                    modifier = Modifier
-                        .size(72.dp)
-                        .clip(CircleShape)
-                        .background(MaterialTheme.colorScheme.primaryContainer),
-                    contentAlignment = Alignment.Center
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    Icon(
-                        imageVector = if (isSearching) Icons.Default.SearchOff else Icons.Default.ChatBubbleOutline,
-                        contentDescription = null,
-                        modifier = Modifier.size(34.dp),
-                        tint = MaterialTheme.colorScheme.onPrimaryContainer
+                    Box(
+                        modifier = Modifier
+                            .size(72.dp)
+                            .clip(CircleShape)
+                            .background(MaterialTheme.colorScheme.primaryContainer),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.SearchOff,
+                            contentDescription = null,
+                            modifier = Modifier.size(34.dp),
+                            tint = MaterialTheme.colorScheme.onPrimaryContainer
+                        )
+                    }
+                    Text(
+                        text = "Obrolan tidak ditemukan",
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onBackground
+                    )
+                    Text(
+                        text = "Coba gunakan kata kunci nama atau nomor lain.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center
                     )
                 }
-                Text(
-                    text = if (isSearching) "Obrolan tidak ditemukan" else "Belum ada obrolan",
-                    style = MaterialTheme.typography.titleMedium,
-                    color = MaterialTheme.colorScheme.onBackground
-                )
-                Text(
-                    text = if (isSearching) {
-                        "Coba gunakan kata kunci nama atau nomor lain."
-                    } else {
-                        "Ketuk tombol tambah kontak di pojok kanan bawah untuk memulai pesan terenkripsi."
-                    },
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
+            }
+        } else {
+            val context = LocalContext.current
+            val profile = remember { SettingsPrefs.loadProfile(context) }
+            val firstName = remember(profile.name) {
+                profile.name.trim().split(Regex("\\s+")).firstOrNull()?.uppercase() ?: "PENGGUNA"
+            }
+
+            val infiniteTransition = rememberInfiniteTransition(label = "empty_home_anim")
+            val orbitAngle by infiniteTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = 360f,
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 28000, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "orbit"
+            )
+            val floatPhase by infiniteTransition.animateFloat(
+                initialValue = 0f,
+                targetValue = (Math.PI * 2).toFloat(),
+                animationSpec = infiniteRepeatable(
+                    animation = tween(durationMillis = 6000, easing = LinearEasing),
+                    repeatMode = RepeatMode.Restart
+                ),
+                label = "float"
+            )
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MaterialTheme.colorScheme.background),
+                contentAlignment = Alignment.Center
+            ) {
+                // Background soft teal dots & sparkles
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val w = size.width
+                    val h = size.height
+                    val teal = Color(0xFF108B78)
+                    val dots = listOf(
+                        Triple(0.08f, 0.25f, 4.0f),
+                        Triple(0.65f, 0.30f, 3.2f),
+                        Triple(0.11f, 0.78f, 4.2f),
+                        Triple(0.83f, 0.14f, 2.5f),
+                        Triple(0.92f, 0.32f, 2.0f),
+                        Triple(0.40f, 0.42f, 2.2f),
+                        Triple(0.55f, 0.85f, 2.8f)
+                    )
+                    dots.forEachIndexed { idx, (fx, fy, r) ->
+                        val dy = sin(floatPhase + idx * 1.1f) * 6f
+                        drawCircle(
+                            color = teal.copy(alpha = if (idx < 3) 0.45f else 0.16f),
+                            radius = r.dp.toPx(),
+                            center = Offset(w * fx, h * fy + dy)
+                        )
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    // Centered mascot logo with tilted orbital rings
+                    Box(
+                        modifier = Modifier.size(164.dp),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val cx = size.width / 2f
+                            val cy = size.height / 2f
+                            val ringColor = Color(0xFF108B78).copy(alpha = 0.16f)
+
+                            rotate(degrees = 24f + orbitAngle * 0.08f, pivot = Offset(cx, cy)) {
+                                drawOval(
+                                    color = ringColor,
+                                    topLeft = Offset(cx - 64.dp.toPx(), cy - 44.dp.toPx()),
+                                    size = Size(128.dp.toPx(), 88.dp.toPx()),
+                                    style = Stroke(width = 1.2.dp.toPx())
+                                )
+                            }
+                            rotate(degrees = -34f - orbitAngle * 0.06f, pivot = Offset(cx, cy)) {
+                                drawOval(
+                                    color = ringColor,
+                                    topLeft = Offset(cx - 68.dp.toPx(), cy - 42.dp.toPx()),
+                                    size = Size(136.dp.toPx(), 84.dp.toPx()),
+                                    style = Stroke(width = 1.2.dp.toPx())
+                                )
+                            }
+                            drawCircle(
+                                color = Color(0xFF108B78).copy(alpha = 0.05f),
+                                radius = 56.dp.toPx(),
+                                center = Offset(cx, cy)
+                            )
+                        }
+
+                        Surface(
+                            shape = RoundedCornerShape(22.dp),
+                            color = Color.White,
+                            border = BorderStroke(1.dp, Color(0xFFE5ECE9)),
+                            modifier = Modifier
+                                .size(78.dp)
+                                .shadow(
+                                    elevation = 8.dp,
+                                    shape = RoundedCornerShape(22.dp),
+                                    ambientColor = Color(0xFF108B78).copy(alpha = 0.12f),
+                                    spotColor = Color(0xFF108B78).copy(alpha = 0.12f)
+                                )
+                        ) {
+                            Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(10.dp)) {
+                                Image(
+                                    painter = painterResource(id = R.drawable.cuitcuit_logo),
+                                    contentDescription = "CuitCuit"
+                                )
+                            }
+                        }
+                    }
+
+                    Spacer(modifier = Modifier.height(10.dp))
+
+                    // Greeting eyebrow
+                    Text(
+                        text = "HALO, $firstName",
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 1.8.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    // Big headline: "Obrolan baik / dimulai dari cuit cuit."
+                    Text(
+                        text = buildAnnotatedString {
+                            withStyle(SpanStyle(color = MaterialTheme.colorScheme.onBackground, fontWeight = FontWeight.ExtraBold)) {
+                                append("Obrolan baik\ndimulai dari ")
+                            }
+                            withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary, fontWeight = FontWeight.ExtraBold)) {
+                                append("cuit cuit.")
+                            }
+                        },
+                        fontSize = 30.sp,
+                        lineHeight = 36.sp,
+                        letterSpacing = (-1.1).sp,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Spacer(modifier = Modifier.height(14.dp))
+
+                    Text(
+                        text = "Pilih percakapan atau cari seseorang untuk memulai cerita baru.",
+                        fontSize = 14.sp,
+                        lineHeight = 20.sp,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier.widthIn(max = 290.dp)
+                    )
+
+                    Spacer(modifier = Modifier.height(24.dp))
+
+                    Button(
+                        onClick = onStartNewChat,
+                        shape = RoundedCornerShape(14.dp),
+                        elevation = ButtonDefaults.buttonElevation(0.dp, 0.dp, 0.dp),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = MaterialTheme.colorScheme.primary,
+                            contentColor = Color.White
+                        ),
+                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 14.dp)
+                    ) {
+                        Text(
+                            text = "Mulai obrolan",
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Spacer(modifier = Modifier.width(10.dp))
+                        Icon(
+                            imageVector = Icons.Default.Add,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
+                }
             }
         }
     } else {
