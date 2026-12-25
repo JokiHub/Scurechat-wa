@@ -162,6 +162,76 @@ val ChatThemePresets: List<ChatThemePreset> = listOf(
     )
 )
 
+data class CallThemePreset(
+    val id: String,
+    val name: String,
+    val topHex: Long,
+    val midHex: Long,
+    val bottomHex: Long,
+    val accentHex: Long,
+    val bubbleAlpha: Float,
+    val ringHex: Long,
+    val labelHex: Long
+)
+
+val CallThemePresets: List<CallThemePreset> = listOf(
+    CallThemePreset(
+        id = "ocean_blue",
+        name = "Biru Langit",
+        topHex = 0xFF2EA7FA,
+        midHex = 0xFF3E7BF5,
+        bottomHex = 0xFF4B55EE,
+        accentHex = 0xFF00C4E0,
+        bubbleAlpha = 0.22f,
+        ringHex = 0xFFF05A37,
+        labelHex = 0xFFFFFFFF
+    ),
+    CallThemePreset(
+        id = "emerald_dark",
+        name = "Emerald Gelap",
+        topHex = 0xFF152E26,
+        midHex = 0xFF10251F,
+        bottomHex = 0xFF0C1D18,
+        accentHex = 0xFF25D366,
+        bubbleAlpha = 0.14f,
+        ringHex = 0xFF11613F,
+        labelHex = 0xFF69F0AE
+    ),
+    CallThemePreset(
+        id = "sunset_coral",
+        name = "Senja Koral",
+        topHex = 0xFFFF8C5A,
+        midHex = 0xFFEA580C,
+        bottomHex = 0xFFB93815,
+        accentHex = 0xFFFACC15,
+        bubbleAlpha = 0.20f,
+        ringHex = 0xFFFB923C,
+        labelHex = 0xFFFFEDD5
+    ),
+    CallThemePreset(
+        id = "lavender_night",
+        name = "Ungu Malam",
+        topHex = 0xFF7C3AED,
+        midHex = 0xFF5B21B6,
+        bottomHex = 0xFF2E1065,
+        accentHex = 0xFFC084FC,
+        bubbleAlpha = 0.18f,
+        ringHex = 0xFF9333EA,
+        labelHex = 0xFFE9D5FF
+    ),
+    CallThemePreset(
+        id = "teal_mint",
+        name = "Toska CuitCuit",
+        topHex = 0xFF14B8A6,
+        midHex = 0xFF0D9488,
+        bottomHex = 0xFF0F766E,
+        accentHex = 0xFF5EEAD4,
+        bubbleAlpha = 0.20f,
+        ringHex = 0xFF2DD4BF,
+        labelHex = 0xFFCCFBF1
+    )
+)
+
 data class UserProfile(
     val name: String = "Pengguna CuitCuit",
     val username: String = "pengguna-cuitcuit",
@@ -199,6 +269,9 @@ data class AppSettings(
     val themeMode: AppThemeMode = AppThemeMode.SYSTEM,
     val themePresetId: String = "emerald",
     val chatPattern: String = "Titik-titik",
+    // Tema Panggilan
+    val outgoingCallThemeId: String = "ocean_blue",
+    val incomingCallThemeId: String = "emerald_dark",
     // Cadangkan
     val autoBackupEnabled: Boolean = true,
     val driveBackupEnabled: Boolean = true,
@@ -248,6 +321,8 @@ object SettingsPrefs {
     private const val KEY_THEME_MODE = "theme_mode"
     private const val KEY_THEME_PRESET = "theme_preset_id"
     private const val KEY_CHAT_PATTERN = "chat_pattern"
+    private const val KEY_OUTGOING_CALL_THEME = "outgoing_call_theme_id"
+    private const val KEY_INCOMING_CALL_THEME = "incoming_call_theme_id"
 
     private const val KEY_AUTO_BACKUP = "auto_backup_enabled"
     private const val KEY_DRIVE_BACKUP = "drive_backup_enabled"
@@ -310,6 +385,8 @@ object SettingsPrefs {
             themeMode = themeMode,
             themePresetId = presetId,
             chatPattern = p.getString(KEY_CHAT_PATTERN, "Titik-titik") ?: "Titik-titik",
+            outgoingCallThemeId = p.getString(KEY_OUTGOING_CALL_THEME, "ocean_blue") ?: "ocean_blue",
+            incomingCallThemeId = p.getString(KEY_INCOMING_CALL_THEME, "emerald_dark") ?: "emerald_dark",
             autoBackupEnabled = p.getBoolean(KEY_AUTO_BACKUP, true),
             driveBackupEnabled = p.getBoolean(KEY_DRIVE_BACKUP, true),
             lastBackupDate = p.getString(KEY_LAST_BACKUP, "2026-12-25") ?: "2026-12-25"
@@ -339,6 +416,8 @@ object SettingsPrefs {
             .putString(KEY_THEME_MODE, settings.themeMode.name)
             .putString(KEY_THEME_PRESET, settings.themePresetId)
             .putString(KEY_CHAT_PATTERN, settings.chatPattern)
+            .putString(KEY_OUTGOING_CALL_THEME, settings.outgoingCallThemeId)
+            .putString(KEY_INCOMING_CALL_THEME, settings.incomingCallThemeId)
             .putBoolean(KEY_AUTO_BACKUP, settings.autoBackupEnabled)
             .putBoolean(KEY_DRIVE_BACKUP, settings.driveBackupEnabled)
             .putString(KEY_LAST_BACKUP, settings.lastBackupDate)
@@ -406,4 +485,7 @@ object SettingsPrefs {
 
     fun getPreset(presetId: String): ChatThemePreset =
         ChatThemePresets.find { it.id == presetId } ?: ChatThemePresets.first()
+
+    fun getCallTheme(themeId: String): CallThemePreset =
+        CallThemePresets.find { it.id == themeId } ?: CallThemePresets.first()
 }
