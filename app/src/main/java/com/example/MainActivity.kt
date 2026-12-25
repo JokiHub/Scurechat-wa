@@ -1,6 +1,12 @@
 package com.example
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.core.content.ContextCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -22,13 +28,29 @@ import com.example.ui.theme.SecureChatTheme
 import com.example.utils.AppThemeMode
 import com.example.utils.CuitCuitFeatureStore
 import com.example.utils.SettingsPrefs
+import com.example.utils.SoundAndNotificationManager
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        SoundAndNotificationManager.ensureChannels(this)
         enableEdgeToEdge()
         setContent {
             val context = LocalContext.current
+            val notificationPermissionLauncher = rememberLauncherForActivityResult(
+                contract = ActivityResultContracts.RequestPermission()
+            ) { }
+            LaunchedEffect(Unit) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                    val granted = ContextCompat.checkSelfPermission(
+                        context,
+                        Manifest.permission.POST_NOTIFICATIONS
+                    ) == PackageManager.PERMISSION_GRANTED
+                    if (!granted) {
+                        notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                }
+            }
             var currentSettings by remember { mutableStateOf(SettingsPrefs.loadSettings(context)) }
             var themeMode by remember { mutableStateOf(currentSettings.themeMode) }
             var themePresetId by remember { mutableStateOf(currentSettings.themePresetId) }
@@ -89,12 +111,14 @@ class MainActivity : ComponentActivity() {
                     else -> {
                         val viewModel: ChatViewModel = viewModel()
                         val contacts by viewModel.contacts.collectAsStateWithLifecycle()
+                        val unreadCounts by viewModel.unreadCounts.collectAsStateWithLifecycle()
                         val statuses by viewModel.statuses.collectAsStateWithLifecycle()
                         val calls by viewModel.calls.collectAsStateWithLifecycle()
                         val selectedChatId by viewModel.selectedChatId.collectAsStateWithLifecycle()
                         val messages by viewModel.messages.collectAsStateWithLifecycle()
                         val showRawCiphertext by viewModel.showRawCiphertext.collectAsStateWithLifecycle()
                         val activeCallContact by viewModel.activeCallContact.collectAsStateWithLifecycle()
+                        val activeCallIsVideo by viewModel.activeCallIsVideo.collectAsStateWithLifecycle()
 
                         val activeContact = contacts.find { it.id == selectedChatId }
 
@@ -102,6 +126,7 @@ class MainActivity : ComponentActivity() {
                             activeCallContact != null -> {
                                 CallScreen(
                                     contact = activeCallContact!!,
+                                    isVideoCall = activeCallIsVideo,
                                     onEndCall = { viewModel.endCall() }
                                 )
                             }
@@ -120,6 +145,7 @@ class MainActivity : ComponentActivity() {
                             else -> {
                                 MainChatScreen(
                                     contacts = contacts,
+                                    unreadCounts = unreadCounts,
                                     statuses = statuses,
                                     calls = calls,
                                     onContactClick = { contact -> viewModel.selectChat(contact.id) },

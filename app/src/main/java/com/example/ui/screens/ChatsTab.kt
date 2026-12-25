@@ -50,8 +50,12 @@ import kotlin.math.sin
 @Composable
 fun ChatsTab(
     contacts: List<ContactEntity>,
+    unreadCounts: Map<String, Int> = emptyMap(),
     onContactClick: (ContactEntity) -> Unit,
+    onAvatarClick: (ContactEntity) -> Unit = onContactClick,
     isSearching: Boolean = false,
+    searchQuery: String = "",
+    onAddFromSearch: (String) -> Unit = {},
     onStartNewChat: () -> Unit = {}
 ) {
     if (contacts.isEmpty()) {
@@ -81,16 +85,36 @@ fun ChatsTab(
                         )
                     }
                     Text(
-                        text = "Obrolan tidak ditemukan",
+                        text = "Akun / obrolan tidak ditemukan",
                         style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Coba gunakan kata kunci nama, no. HP, atau @username lain.",
+                        text = if (searchQuery.isNotBlank()) {
+                            ""${searchQuery.trim()}" belum ada di daftar kontak lokal. Tambahkan sebagai kontak baru atau hubungkan Firebase untuk pencarian akun lintas perangkat."
+                        } else {
+                            "Coba gunakan kata kunci nama, no. HP, atau @username lain."
+                        },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
                     )
+                    if (searchQuery.isNotBlank()) {
+                        Spacer(modifier = Modifier.height(4.dp))
+                        Button(
+                            onClick = { onAddFromSearch(searchQuery) },
+                            shape = RoundedCornerShape(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Add,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Tambah "${searchQuery.trim()}"")
+                        }
+                    }
                 }
             }
         } else {
@@ -304,7 +328,12 @@ fun ChatsTab(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Box(modifier = Modifier.size(52.dp)) {
+                        Box(
+                            modifier = Modifier
+                                .size(52.dp)
+                                .clip(CircleShape)
+                                .clickable { onAvatarClick(contact) }
+                        ) {
                             Box(
                                 modifier = Modifier
                                     .size(52.dp)
@@ -377,21 +406,24 @@ fun ChatsTab(
                                         color = MaterialTheme.colorScheme.onSurfaceVariant
                                     )
                                 }
-                                Spacer(modifier = Modifier.width(8.dp))
-                                Box(
-                                    modifier = Modifier
-                                        .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
-                                        .clip(CircleShape)
-                                        .background(MaterialTheme.colorScheme.primary)
-                                        .padding(horizontal = 6.dp),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Text(
-                                        text = "1",
-                                        style = MaterialTheme.typography.labelSmall,
-                                        fontWeight = FontWeight.Bold,
-                                        color = Color.White
-                                    )
+                                val unreadCount = unreadCounts[contact.id] ?: 0
+                                if (unreadCount > 0) {
+                                    Spacer(modifier = Modifier.width(8.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .defaultMinSize(minWidth = 22.dp, minHeight = 22.dp)
+                                            .clip(CircleShape)
+                                            .background(MaterialTheme.colorScheme.primary)
+                                            .padding(horizontal = 6.dp),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Text(
+                                            text = unreadCount.coerceAtMost(99).toString(),
+                                            style = MaterialTheme.typography.labelSmall,
+                                            fontWeight = FontWeight.Bold,
+                                            color = Color.White
+                                        )
+                                    }
                                 }
                             }
                         }

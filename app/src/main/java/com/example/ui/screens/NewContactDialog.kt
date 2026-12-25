@@ -10,10 +10,12 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun NewContactDialog(
     onDismiss: () -> Unit,
-    onAddContact: (String, String, String) -> Unit
+    onAddContact: (String, String, String) -> Unit,
+    initialName: String = "",
+    initialPhone: String = ""
 ) {
-    var name by remember { mutableStateOf("") }
-    var phone by remember { mutableStateOf("") }
+    var name by remember(initialName) { mutableStateOf(initialName) }
+    var phone by remember(initialPhone) { mutableStateOf(initialPhone) }
     var about by remember { mutableStateOf("") }
 
     AlertDialog(

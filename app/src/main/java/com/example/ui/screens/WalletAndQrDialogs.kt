@@ -19,14 +19,18 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.example.ui.theme.AvatarColors
@@ -1268,47 +1272,278 @@ fun PublicProfileDialog(
     name: String,
     username: String,
     bio: String,
+    phone: String = "-",
+    joinedLabel: String = "Bergabung Desember 2026",
     onDismiss: () -> Unit,
+    onChat: (() -> Unit)? = null,
+    onVoiceCall: (() -> Unit)? = null,
+    onVideoCall: (() -> Unit)? = null,
     onSendGift: () -> Unit = {}
 ) {
     val avatarColor = AvatarColors[abs(name.hashCode()) % AvatarColors.size]
-    AlertDialog(
+    val isDark = MaterialTheme.colorScheme.surface.luminance() < 0.5f
+    val sheetBg = if (isDark) MaterialTheme.colorScheme.surface else Color(0xFFF2F7F5)
+    val cardBg = if (isDark) MaterialTheme.colorScheme.surfaceVariant else Color.White
+    val primaryText = if (isDark) MaterialTheme.colorScheme.onSurface else Color(0xFF152926)
+    val secondaryText = if (isDark) MaterialTheme.colorScheme.onSurfaceVariant else Color(0xFF6B7E7B)
+    val dividerColor = if (isDark) MaterialTheme.colorScheme.outlineVariant else Color(0xFFE6ECEA)
+    val giftAccent = Color(0xFF108B78)
+
+    Dialog(
         onDismissRequest = onDismiss,
-        title = { Text("Profil Publik") },
-        text = {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Box(
+        properties = DialogProperties(usePlatformDefaultWidth = false)
+    ) {
+        Surface(
+            shape = RoundedCornerShape(28.dp),
+            color = sheetBg,
+            tonalElevation = 0.dp,
+            modifier = Modifier
+                .fillMaxWidth(0.92f)
+                .shadow(
+                    elevation = 16.dp,
+                    shape = RoundedCornerShape(28.dp),
+                    ambientColor = Color.Black.copy(alpha = 0.16f),
+                    spotColor = Color.Black.copy(alpha = 0.16f)
+                )
+        ) {
+            Box(modifier = Modifier.fillMaxWidth()) {
+                // Floating close button (top-right)
+                Surface(
+                    shape = CircleShape,
+                    color = cardBg,
+                    tonalElevation = 0.dp,
                     modifier = Modifier
-                        .size(64.dp)
+                        .align(Alignment.TopEnd)
+                        .padding(top = 18.dp, end = 18.dp)
+                        .size(40.dp)
+                        .shadow(
+                            elevation = 4.dp,
+                            shape = CircleShape,
+                            ambientColor = Color.Black.copy(alpha = 0.10f),
+                            spotColor = Color.Black.copy(alpha = 0.10f)
+                        )
                         .clip(CircleShape)
-                        .background(avatarColor),
-                    contentAlignment = Alignment.Center
+                        .clickable(onClick = onDismiss)
                 ) {
-                    Text(
-                        text = name.take(1).uppercase(),
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            imageVector = Icons.Outlined.Close,
+                            contentDescription = "Tutup profil",
+                            tint = secondaryText,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
                 }
-                Text(name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.Bold)
-                Text("@$username", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-                Text(bio, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 28.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    // Large circular avatar
+                    Box(
+                        modifier = Modifier
+                            .size(96.dp)
+                            .shadow(
+                                elevation = 12.dp,
+                                shape = CircleShape,
+                                ambientColor = avatarColor.copy(alpha = 0.35f),
+                                spotColor = avatarColor.copy(alpha = 0.35f)
+                            )
+                            .clip(CircleShape)
+                            .background(avatarColor),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            text = name.trim().take(1).uppercase().ifEmpty { "?" },
+                            fontSize = 40.sp,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    Text(
+                        text = name,
+                        fontSize = 24.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        color = primaryText,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Spacer(modifier = Modifier.height(4.dp))
+
+                    Text(
+                        text = joinedLabel,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = secondaryText,
+                        textAlign = TextAlign.Center
+                    )
+
+                    Spacer(modifier = Modifier.height(22.dp))
+
+                    // 4-action quick row: Obrolan, Suara, Video, Gift
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        ProfileActionCard(
+                            icon = Icons.Outlined.ChatBubbleOutline,
+                            label = "Obrolan",
+                            iconTint = primaryText,
+                            labelColor = primaryText,
+                            containerColor = cardBg,
+                            borderColor = dividerColor,
+                            modifier = Modifier.weight(1f),
+                            onClick = { onChat?.invoke() ?: onDismiss() }
+                        )
+                        ProfileActionCard(
+                            icon = Icons.Outlined.Call,
+                            label = "Suara",
+                            iconTint = primaryText,
+                            labelColor = primaryText,
+                            containerColor = cardBg,
+                            borderColor = dividerColor,
+                            modifier = Modifier.weight(1f),
+                            onClick = { onVoiceCall?.invoke() ?: onDismiss() }
+                        )
+                        ProfileActionCard(
+                            icon = Icons.Outlined.Videocam,
+                            label = "Video",
+                            iconTint = primaryText,
+                            labelColor = primaryText,
+                            containerColor = cardBg,
+                            borderColor = dividerColor,
+                            modifier = Modifier.weight(1f),
+                            onClick = { onVideoCall?.invoke() ?: onDismiss() }
+                        )
+                        ProfileActionCard(
+                            icon = Icons.Outlined.CardGiftcard,
+                            label = "Gift",
+                            iconTint = giftAccent,
+                            labelColor = primaryText,
+                            containerColor = cardBg,
+                            borderColor = dividerColor,
+                            modifier = Modifier.weight(1f),
+                            onClick = onSendGift
+                        )
+                    }
+
+                    Spacer(modifier = Modifier.height(16.dp))
+
+                    // Grouped info card: Ponsel, Username, Bio
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = cardBg,
+                        border = BorderStroke(0.8.dp, dividerColor),
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            ProfileInfoRow(
+                                value = phone.trim().ifBlank { "-" },
+                                label = "Ponsel",
+                                valueColor = primaryText,
+                                labelColor = secondaryText
+                            )
+                            HorizontalDivider(color = dividerColor, thickness = 0.8.dp)
+                            ProfileInfoRow(
+                                value = username.trim().removePrefix("@").let {
+                                    if (it.isBlank()) "-" else "@$it"
+                                },
+                                label = "Username",
+                                valueColor = primaryText,
+                                labelColor = secondaryText
+                            )
+                            HorizontalDivider(color = dividerColor, thickness = 0.8.dp)
+                            ProfileInfoRow(
+                                value = bio.trim().ifBlank { "Halo! Saya menggunakan CuitCuit." },
+                                label = "Bio",
+                                valueColor = primaryText,
+                                labelColor = secondaryText
+                            )
+                        }
+                    }
+                }
             }
-        },
-        confirmButton = {
-            Button(onClick = onSendGift) {
-                Icon(Icons.Outlined.CardGiftcard, contentDescription = null, modifier = Modifier.size(16.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Kirim Hadiah")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Tutup") }
         }
-    )
+    }
+}
+
+@Composable
+private fun ProfileActionCard(
+    icon: ImageVector,
+    label: String,
+    iconTint: Color,
+    labelColor: Color,
+    containerColor: Color,
+    borderColor: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Surface(
+        shape = RoundedCornerShape(18.dp),
+        color = containerColor,
+        border = BorderStroke(0.8.dp, borderColor),
+        tonalElevation = 0.dp,
+        modifier = modifier
+            .shadow(
+                elevation = 2.dp,
+                shape = RoundedCornerShape(18.dp),
+                ambientColor = Color.Black.copy(alpha = 0.05f),
+                spotColor = Color.Black.copy(alpha = 0.05f)
+            )
+            .clip(RoundedCornerShape(18.dp))
+            .clickable(onClick = onClick)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(vertical = 14.dp, horizontal = 6.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = iconTint,
+                modifier = Modifier.size(22.dp)
+            )
+            Text(
+                text = label,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                color = labelColor,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
+private fun ProfileInfoRow(
+    value: String,
+    label: String,
+    valueColor: Color,
+    labelColor: Color
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.spacedBy(3.dp)
+    ) {
+        Text(
+            text = value,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.Medium,
+            color = valueColor
+        )
+        Text(
+            text = label,
+            fontSize = 13.sp,
+            color = labelColor
+        )
+    }
 }

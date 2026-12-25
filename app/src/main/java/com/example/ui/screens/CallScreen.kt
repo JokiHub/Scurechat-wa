@@ -33,6 +33,8 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -45,6 +47,7 @@ import com.example.data.ContactEntity
 import com.example.utils.CallThemePreset
 import com.example.utils.CallThemePresets
 import com.example.utils.SettingsPrefs
+import com.example.utils.SoundAndNotificationManager
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
@@ -81,6 +84,34 @@ fun CallScreen(
             SettingsPrefs.getCallTheme(settings.incomingCallThemeId)
         } else {
             SettingsPrefs.getCallTheme(settings.outgoingCallThemeId)
+        }
+    }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            SoundAndNotificationManager.stopCallAudio()
+            SoundAndNotificationManager.cancelIncomingCallNotification(context)
+        }
+    }
+
+    LaunchedEffect(isIncomingRinging, isConnected, contact.name, isVideoEnabled) {
+        when {
+            isIncomingRinging -> {
+                SoundAndNotificationManager.showIncomingCallNotification(
+                    context = context,
+                    callerName = contact.name,
+                    isVideo = isVideoEnabled
+                )
+                SoundAndNotificationManager.startIncomingRingtone(context)
+            }
+            !isConnected -> {
+                SoundAndNotificationManager.cancelIncomingCallNotification(context)
+                SoundAndNotificationManager.startOutgoingRingback(context)
+            }
+            else -> {
+                SoundAndNotificationManager.stopCallAudio()
+                SoundAndNotificationManager.cancelIncomingCallNotification(context)
+            }
         }
     }
 
@@ -148,11 +179,16 @@ fun CallScreen(
                 swipeOffsetX = swipeOffsetX,
                 onSwipeChange = { swipeOffsetX = it },
                 onAccept = {
+                    SoundAndNotificationManager.stopCallAudio()
+                    SoundAndNotificationManager.cancelIncomingCallNotification(context)
+                    SoundAndNotificationManager.playCallConnectedSound(context)
                     swipeOffsetX = 0f
                     isIncomingRinging = false
                     isConnected = true
                 },
                 onDecline = {
+                    SoundAndNotificationManager.stopCallAudio()
+                    SoundAndNotificationManager.cancelIncomingCallNotification(context)
                     swipeOffsetX = 0f
                     onEndCall()
                 },
@@ -583,32 +619,72 @@ private fun IncomingCallContent(
                         )
                     }
 
+                    val density = LocalDensity.current
+                    val maxDragPx = with(density) { 108.dp.toPx() }
+                    val triggerPx = with(density) { 72.dp.toPx() }
+                    val currentAccept by rememberUpdatedState(onAccept)
+                    val currentDecline by rememberUpdatedState(onDecline)
+                    val currentSwipeChange by rememberUpdatedState(onSwipeChange)
+                    var dragOffsetX by remember { mutableFloatStateOf(0f) }
+
+                    val dragFraction = (dragOffsetX / triggerPx).coerceIn(-1f, 1f)
+                    val thumbColor = when {
+                        dragFraction > 0.15f -> lerp(Color.White, Color(0xFF22C55E), dragFraction)
+                        dragFraction < -0.15f -> lerp(Color.White, Color(0xFFEF4444), -dragFraction)
+                        else -> Color.White
+                    }
+                    val iconTint = when {
+                        dragFraction > 0.45f -> Color.White
+                        dragFraction < -0.15f -> if (dragFraction < -0.45f) Color.White else Color(0xFFEF4444)
+                        else -> Color(0xFF22C55E)
+                    }
+                    val thumbIcon = if (dragOffsetX < -24f) Icons.Default.CallEnd else Icons.Default.Call
+
                     Box(
                         modifier = Modifier
-                            .offset { IntOffset(swipeOffsetX.roundToInt(), 0) }
+                            .offset { IntOffset(dragOffsetX.roundToInt(), 0) }
                             .size(68.dp)
                             .clip(CircleShape)
-                            .background(Color.White)
-                            .pointerInput(Unit) {
+                            .background(thumbColor)
+                            .pointerInput(maxDragPx, triggerPx) {
                                 detectHorizontalDragGestures(
                                     onDragEnd = {
+                                        val finalOffset = dragOffsetX
                                         when {
-                                            swipeOffsetX > 150f -> onAccept()
-                                            swipeOffsetX < -150f -> onDecline()
-                                            else -> onSwipeChange(0f)
+                                            finalOffset >= triggerPx -> {
+                                                dragOffsetX = 0f
+                                                currentSwipeChange(0f)
+                                                currentAccept()
+                                            }
+                                            finalOffset <= -triggerPx -> {
+                                                dragOffsetX = 0f
+                                                currentSwipeChange(0f)
+                                                currentDecline()
+                                            }
+                                            else -> {
+                                                dragOffsetX = 0f
+                                                currentSwipeChange(0f)
+                                            }
                                         }
                                     },
-                                    onHorizontalDrag = { _, dragAmount ->
-                                        onSwipeChange((swipeOffsetX + dragAmount).coerceIn(-240f, 240f))
+                                    onDragCancel = {
+                                        dragOffsetX = 0f
+                                        currentSwipeChange(0f)
+                                    },
+                                    onHorizontalDrag = { change, dragAmount ->
+                                        change.consume()
+                                        dragOffsetX = (dragOffsetX + dragAmount).coerceIn(-maxDragPx, maxDragPx)
+                                        currentSwipeChange(dragOffsetX)
                                     }
                                 )
-                            },
+                            }
+                            .testTag("incoming_call_slider_thumb"),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
-                            imageVector = Icons.Default.Call,
-                            contentDescription = "Geser untuk jawab atau tolak",
-                            tint = Color(0xFF22C55E),
+                            imageVector = thumbIcon,
+                            contentDescription = "Geser kanan untuk angkat, geser kiri untuk tolak",
+                            tint = iconTint,
                             modifier = Modifier.size(32.dp)
                         )
                     }

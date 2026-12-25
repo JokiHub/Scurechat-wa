@@ -23,6 +23,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Send
 import androidx.compose.material.icons.filled.AttachFile
+import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.DoneAll
 import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.MoreVert
@@ -460,12 +462,23 @@ fun ChatDetailScreen(
                                             color = Color(0xFF291704)
                                         )
                                         Spacer(modifier = Modifier.height(4.dp))
-                                        Text(
-                                            text = giftTimeStr,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = Color(0xFF452406).copy(alpha = 0.78f),
-                                            modifier = Modifier.align(Alignment.End)
-                                        )
+                                        Row(
+                                            modifier = Modifier.align(Alignment.End),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                        ) {
+                                            Text(
+                                                text = giftTimeStr,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = Color(0xFF452406).copy(alpha = 0.78f)
+                                            )
+                                            if (isMe) {
+                                                MessageStatusCheckmark(
+                                                    status = message.status,
+                                                    dimColor = Color(0xFF452406).copy(alpha = 0.55f)
+                                                )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -559,10 +572,9 @@ fun ChatDetailScreen(
                                             color = if (isMe) bubbleOutTextColor.copy(alpha = 0.7f) else MaterialTheme.colorScheme.onSurfaceVariant
                                         )
                                         if (isMe) {
-                                            Text(
-                                                text = "✓✓",
-                                                style = MaterialTheme.typography.labelSmall,
-                                                color = MaterialTheme.colorScheme.primary
+                                            MessageStatusCheckmark(
+                                                status = message.status,
+                                                dimColor = bubbleOutTextColor.copy(alpha = 0.45f)
                                             )
                                         }
                                     }
@@ -756,7 +768,17 @@ fun ChatDetailScreen(
             name = contact.name,
             username = contact.name.lowercase().replace(" ", "-"),
             bio = contact.about,
+            phone = contact.phone,
             onDismiss = { showPublicProfile = false },
+            onChat = { showPublicProfile = false },
+            onVoiceCall = {
+                showPublicProfile = false
+                onStartCall(false)
+            },
+            onVideoCall = {
+                showPublicProfile = false
+                onStartCall(true)
+            },
             onSendGift = {
                 showPublicProfile = false
                 showGiftDialog = true
@@ -774,4 +796,31 @@ fun ChatDetailScreen(
             }
         )
     }
+}
+
+
+@Composable
+private fun MessageStatusCheckmark(
+    status: String,
+    dimColor: Color
+) {
+    val icon = when (status.lowercase()) {
+        "delivered", "read" -> Icons.Default.DoneAll
+        else -> Icons.Default.Check
+    }
+    val tint = when (status.lowercase()) {
+        "read" -> Color(0xFF34B7F1) // Centang 2 menyala: masuk & sudah dibuka
+        "delivered" -> dimColor     // Centang 2 gelap: masuk tapi belum dibuka
+        else -> dimColor            // Centang 1 gelap: di luar jaringan / belum masuk
+    }
+    Icon(
+        imageVector = icon,
+        contentDescription = when (status.lowercase()) {
+            "read" -> "Dibaca"
+            "delivered" -> "Diterima"
+            else -> "Terkirim"
+        },
+        tint = tint,
+        modifier = Modifier.size(15.dp)
+    )
 }

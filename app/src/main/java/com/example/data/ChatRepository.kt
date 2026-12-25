@@ -1,11 +1,15 @@
 package com.example.data
 
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import com.example.utils.CryptoUtils
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
 class ChatRepository(private val chatDao: ChatDao) {
     val allContacts: Flow<List<ContactEntity>> = chatDao.getAllContacts()
+    val allMessages: Flow<List<MessageEntity>> = chatDao.getAllMessages()
     val allStatuses: Flow<List<StatusEntity>> = chatDao.getAllStatuses()
     val allCalls: Flow<List<CallEntity>> = chatDao.getAllCalls()
 
@@ -19,17 +23,37 @@ class ChatRepository(private val chatDao: ChatDao) {
         return
     }
 
-    suspend fun sendMessage(chatId: String, text: String) {
+    private fun isNetworkAvailable(context: Context?): Boolean {
+        if (context == null) return false
+        val cm = context.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return false
+        val network = cm.activeNetwork ?: return false
+        val caps = cm.getNetworkCapabilities(network) ?: return false
+        return caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+    }
+
+    suspend fun sendMessage(chatId: String, text: String, context: Context? = null) {
         val ciphertext = CryptoUtils.encryptMessage(text)
+        // Offline / belum masuk = "sent" (centang 1 gelap)
+        // Online / masuk belum dibuka = "delivered" (centang 2 gelap)
+        // Masuk & sudah dibuka = "read" (centang 2 menyala)
+        val initialStatus = if (isNetworkAvailable(context)) "delivered" else "sent"
         val message = MessageEntity(
             chatId = chatId,
             senderId = "me",
             ciphertext = ciphertext,
             plaintextPreview = text,
             timestamp = System.currentTimeMillis(),
-            status = "delivered"
+            status = initialStatus
         )
         chatDao.insertMessage(message)
+    }
+
+    suspend fun markIncomingMessagesAsRead(chatId: String) {
+        chatDao.markIncomingMessagesAsRead(chatId)
+    }
+
+    suspend fun updateMessageStatus(messageId: Long, status: String) {
+        chatDao.updateMessageStatus(messageId, status)
     }
 
     suspend fun addContact(name: String, phone: String, about: String) {

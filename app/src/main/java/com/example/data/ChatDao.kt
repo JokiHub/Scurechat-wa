@@ -35,6 +35,15 @@ interface ChatDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCall(call: CallEntity)
 
+    @Query("SELECT * FROM messages")
+    fun getAllMessages(): Flow<List<MessageEntity>>
+
+    @Query("UPDATE messages SET status = :status WHERE id = :messageId")
+    suspend fun updateMessageStatus(messageId: Long, status: String)
+
+    @Query("UPDATE messages SET status = 'read' WHERE chatId = :chatId AND senderId != 'me' AND status != 'read'")
+    suspend fun markIncomingMessagesAsRead(chatId: String)
+
     @Query("DELETE FROM messages WHERE chatId = :chatId")
     suspend fun clearChatMessages(chatId: String)
 }

@@ -40,7 +40,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -70,6 +76,7 @@ private enum class MenuOverlayDialog {
 @Composable
 fun MainChatScreen(
     contacts: List<ContactEntity>,
+    unreadCounts: Map<String, Int> = emptyMap(),
     statuses: List<StatusEntity>,
     calls: List<CallEntity>,
     onContactClick: (ContactEntity) -> Unit,
@@ -90,7 +97,20 @@ fun MainChatScreen(
     var showEncryptionAboutDialog by remember { mutableStateOf(false) }
     var isSearchActive by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
+    var prefillContactName by remember { mutableStateOf("") }
+    var prefillContactPhone by remember { mutableStateOf("") }
+    val searchFocusRequester = remember { FocusRequester() }
+    val keyboardController = LocalSoftwareKeyboardController.current
+    LaunchedEffect(isSearchActive, selectedTab) {
+        if (isSearchActive && selectedTab == 0) {
+            kotlinx.coroutines.delay(100)
+            runCatching { searchFocusRequester.requestFocus() }
+            keyboardController?.show()
+        }
+    }
     var activeOverlayDialog by remember { mutableStateOf<MenuOverlayDialog?>(null) }
+    var profileDialogContact by remember { mutableStateOf<ContactEntity?>(null) }
+    var giftDialogContact by remember { mutableStateOf<ContactEntity?>(null) }
 
     val navItems = remember {
         listOf(
@@ -349,32 +369,58 @@ fun MainChatScreen(
                             OutlinedTextField(
                                 value = searchQuery,
                                 onValueChange = { searchQuery = it },
-                                placeholder = { Text("Cari nama, no. HP, atau @username...") },
+                                placeholder = {
+                                    Text(
+                                        text = "Cari nama, no. HP, atau @username...",
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                                    )
+                                },
+                                textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                    color = MaterialTheme.colorScheme.onSurface
+                                ),
                                 leadingIcon = {
                                     Icon(
                                         imageVector = Icons.Default.Search,
                                         contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                        tint = MaterialTheme.colorScheme.primary
                                     )
                                 },
                                 trailingIcon = {
                                     if (searchQuery.isNotEmpty()) {
                                         IconButton(onClick = { searchQuery = "" }) {
-                                            Icon(Icons.Default.Close, contentDescription = "Hapus")
+                                            Icon(
+                                                imageVector = Icons.Default.Close,
+                                                contentDescription = "Hapus pencarian",
+                                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                                            )
                                         }
                                     }
                                 },
                                 singleLine = true,
+                                keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                                keyboardActions = KeyboardActions(
+                                    onSearch = { keyboardController?.hide() }
+                                ),
                                 shape = RoundedCornerShape(28.dp),
                                 colors = OutlinedTextFieldDefaults.colors(
-                                    unfocusedBorderColor = MaterialTheme.colorScheme.outlineVariant,
+                                    focusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                    unfocusedTextColor = MaterialTheme.colorScheme.onSurface,
+                                    focusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unfocusedPlaceholderColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    focusedLeadingIconColor = MaterialTheme.colorScheme.primary,
+                                    unfocusedLeadingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    focusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unfocusedTrailingIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    cursorColor = MaterialTheme.colorScheme.primary,
+                                    unfocusedBorderColor = MaterialTheme.colorScheme.outline,
                                     focusedBorderColor = MaterialTheme.colorScheme.primary,
-                                    unfocusedContainerColor = MaterialTheme.colorScheme.background,
-                                    focusedContainerColor = MaterialTheme.colorScheme.background
+                                    unfocusedContainerColor = MaterialTheme.colorScheme.surfaceVariant,
+                                    focusedContainerColor = MaterialTheme.colorScheme.surfaceVariant
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .padding(horizontal = 16.dp, vertical = 8.dp)
+                                    .focusRequester(searchFocusRequester)
                             )
                         }
                     }
@@ -418,7 +464,8 @@ fun MainChatScreen(
                                     }
                                 },
                                 icon = {
-                                    if (index == 0 && contacts.isNotEmpty()) {
+                                    val totalUnread = unreadCounts.values.sum()
+                                    if (index == 0 && totalUnread > 0) {
                                         BadgedBox(
                                             badge = {
                                                 Badge(
@@ -426,7 +473,7 @@ fun MainChatScreen(
                                                     contentColor = MaterialTheme.colorScheme.onPrimary
                                                 ) {
                                                     Text(
-                                                        text = contacts.size.coerceAtMost(99).toString(),
+                                                        text = totalUnread.coerceAtMost(99).toString(),
                                                         style = MaterialTheme.typography.labelSmall
                                                     )
                                                 }
@@ -490,8 +537,23 @@ fun MainChatScreen(
                     when (tab) {
                         0 -> ChatsTab(
                             contacts = filteredContacts,
+                            unreadCounts = unreadCounts,
                             onContactClick = onContactClick,
+                            onAvatarClick = { contact -> profileDialogContact = contact },
                             isSearching = searchQuery.isNotBlank(),
+                            searchQuery = searchQuery,
+                            onAddFromSearch = { query ->
+                                val trimmed = query.trim()
+                                val digitCount = trimmed.count { it.isDigit() }
+                                if (digitCount >= 6) {
+                                    prefillContactPhone = trimmed
+                                    prefillContactName = ""
+                                } else {
+                                    prefillContactName = trimmed.removePrefix("@")
+                                    prefillContactPhone = ""
+                                }
+                                showNewContactDialog = true
+                            },
                             onStartNewChat = { showContactSyncDialog = true }
                         )
                         1 -> StatusTab(
@@ -527,8 +589,18 @@ fun MainChatScreen(
 
     if (showNewContactDialog) {
         NewContactDialog(
-            onDismiss = { showNewContactDialog = false },
-            onAddContact = onAddContact
+            onDismiss = {
+                showNewContactDialog = false
+                prefillContactName = ""
+                prefillContactPhone = ""
+            },
+            onAddContact = { name, phone, about ->
+                onAddContact(name, phone, about)
+                prefillContactName = ""
+                prefillContactPhone = ""
+            },
+            initialName = prefillContactName,
+            initialPhone = prefillContactPhone
         )
     }
 
@@ -578,6 +650,40 @@ fun MainChatScreen(
             HelpSupportDialog(onDismiss = { activeOverlayDialog = null })
         }
         null -> Unit
+    }
+
+    profileDialogContact?.let { contact ->
+        PublicProfileDialog(
+            name = contact.name,
+            username = SearchUtils.toUsernameSlug(contact.name),
+            bio = contact.about,
+            phone = contact.phone,
+            onDismiss = { profileDialogContact = null },
+            onChat = {
+                profileDialogContact = null
+                onContactClick(contact)
+            },
+            onVoiceCall = {
+                profileDialogContact = null
+                onCallClick(contact.id, contact.name, false)
+            },
+            onVideoCall = {
+                profileDialogContact = null
+                onCallClick(contact.id, contact.name, true)
+            },
+            onSendGift = {
+                profileDialogContact = null
+                giftDialogContact = contact
+            }
+        )
+    }
+
+    giftDialogContact?.let { contact ->
+        SendGiftDialog(
+            recipientName = contact.name,
+            onDismiss = { giftDialogContact = null },
+            onSent = { giftDialogContact = null }
+        )
     }
 }
 
