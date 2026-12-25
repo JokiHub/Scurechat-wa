@@ -4,21 +4,33 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.*
-import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.example.ui.ChatViewModel
 import com.example.ui.screens.CallScreen
 import com.example.ui.screens.ChatDetailScreen
 import com.example.ui.screens.MainChatScreen
 import com.example.ui.theme.SecureChatTheme
+import com.example.utils.AppThemeMode
+import com.example.utils.SettingsPrefs
 
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            SecureChatTheme {
+            val context = LocalContext.current
+            var themeMode by remember { mutableStateOf(SettingsPrefs.loadSettings(context).themeMode) }
+            val darkTheme = when (themeMode) {
+                AppThemeMode.SYSTEM -> isSystemInDarkTheme()
+                AppThemeMode.LIGHT -> false
+                AppThemeMode.DARK -> true
+            }
+
+            SecureChatTheme(darkTheme = darkTheme) {
                 val viewModel: ChatViewModel = viewModel()
                 val contacts by viewModel.contacts.collectAsStateWithLifecycle()
                 val statuses by viewModel.statuses.collectAsStateWithLifecycle()
@@ -62,7 +74,8 @@ class MainActivity : ComponentActivity() {
                                 if (contact != null) {
                                     viewModel.startCall(contact, isVideo)
                                 }
-                            }
+                            },
+                            onThemeModeChange = { newMode -> themeMode = newMode }
                         )
                     }
                 }

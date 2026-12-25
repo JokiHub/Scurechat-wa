@@ -5,7 +5,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
@@ -29,7 +28,7 @@ fun EncryptionInfoDialog(
                     "Pesan dan panggilan ke $contactName diamankan dengan enkripsi end-to-end. Artinya, pesan Anda dienkripsi secara lokal di perangkat dan hanya dapat dibaca oleh Anda dan penerima.",
                     style = MaterialTheme.typography.bodyMedium
                 )
-                Divider()
+                HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                 Text("Kode Keamanan (Fingerprint Key):", style = MaterialTheme.typography.labelMedium)
                 Surface(
                     color = MaterialTheme.colorScheme.surfaceVariant,
