@@ -42,6 +42,7 @@ import com.example.R
 import com.example.data.ContactEntity
 import com.example.ui.theme.AvatarColors
 import com.example.ui.theme.WhatsAppGreen
+import com.example.utils.SearchUtils
 import com.example.utils.SettingsPrefs
 import kotlin.math.abs
 import kotlin.math.sin
@@ -85,7 +86,7 @@ fun ChatsTab(
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = "Coba gunakan kata kunci nama atau nomor lain.",
+                        text = "Coba gunakan kata kunci nama, no. HP, atau @username lain.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         textAlign = TextAlign.Center
@@ -367,8 +368,9 @@ fun ChatsTab(
                                         modifier = Modifier.size(13.dp),
                                         tint = MaterialTheme.colorScheme.primary
                                     )
+                                    val usernameSlug = SearchUtils.toUsernameSlug(contact.name)
                                     Text(
-                                        text = contact.about,
+                                        text = if (isSearching) "@$usernameSlug • ${contact.phone}" else contact.about,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis,
                                         style = MaterialTheme.typography.bodySmall,

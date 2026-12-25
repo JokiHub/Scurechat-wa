@@ -49,6 +49,7 @@ import com.example.data.CallEntity
 import com.example.data.ContactEntity
 import com.example.data.StatusEntity
 import com.example.utils.CuitCuitFeatureStore
+import com.example.utils.SearchUtils
 import kotlinx.coroutines.launch
 
 private data class BottomNavItem(
@@ -125,10 +126,8 @@ fun MainChatScreen(
         if (searchQuery.isBlank()) {
             contacts
         } else {
-            contacts.filter {
-                it.name.contains(searchQuery, ignoreCase = true) ||
-                    it.about.contains(searchQuery, ignoreCase = true) ||
-                    it.phone.contains(searchQuery, ignoreCase = true)
+            contacts.filter { contact ->
+                SearchUtils.matchesContact(contact, searchQuery)
             }
         }
     }
@@ -350,7 +349,7 @@ fun MainChatScreen(
                             OutlinedTextField(
                                 value = searchQuery,
                                 onValueChange = { searchQuery = it },
-                                placeholder = { Text("Cari nama atau pesan...") },
+                                placeholder = { Text("Cari nama, no. HP, atau @username...") },
                                 leadingIcon = {
                                     Icon(
                                         imageVector = Icons.Default.Search,

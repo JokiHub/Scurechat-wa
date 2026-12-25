@@ -43,6 +43,7 @@ import androidx.core.content.ContextCompat
 import com.example.R
 import com.example.data.ContactEntity
 import com.example.ui.theme.AvatarColors
+import com.example.utils.SearchUtils
 import kotlin.math.abs
 
 data class SyncedDeviceContact(
@@ -160,7 +161,8 @@ fun DeviceContactSyncDialog(
         if (searchQuery.isBlank()) syncedList
         else syncedList.filter {
             it.name.contains(searchQuery, ignoreCase = true) ||
-                it.phone.contains(searchQuery, ignoreCase = true)
+                SearchUtils.matchesPhone(it.phone, searchQuery) ||
+                SearchUtils.matchesUsername(it.publicUsername, searchQuery)
         }
     }
 
@@ -228,7 +230,7 @@ fun DeviceContactSyncDialog(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Cari nama atau nomor kontak...", style = MaterialTheme.typography.bodySmall) },
+                    placeholder = { Text("Cari nama, no. HP, atau @username...", style = MaterialTheme.typography.bodySmall) },
                     leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp),
