@@ -169,6 +169,54 @@ service cloud.firestore {
         isValidTimestamp(data.createdAt);
     }
 
+    function isValidTransaction(data) {
+      return data.title is string && data.title.size() <= 120 &&
+        data.amount is int &&
+        data.dateLabel is string && data.dateLabel.size() <= 50 &&
+        data.bank is string && data.bank.size() <= 50 &&
+        data.category is string && data.category.size() <= 50 &&
+        data.currency is string && data.currency.size() <= 20 &&
+        data.status is string && data.status.size() <= 30 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidCommission(data) {
+      return data.source is string && data.source.size() <= 80 &&
+        data.amountRupiah is int && data.amountRupiah >= 0 &&
+        data.dateLabel is string && data.dateLabel.size() <= 50 &&
+        data.claimed is bool &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidBankAccount(data) {
+      return data.bankName is string && data.bankName.size() <= 50 &&
+        data.accountNumber is string && data.accountNumber.size() <= 50 &&
+        data.holderName is string && data.holderName.size() <= 80 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidAdCampaign(data) {
+      return data.title is string && data.title.size() <= 120 &&
+        data.type is string && data.type.size() <= 50 &&
+        data.target is string && data.target.size() <= 80 &&
+        data.isActive is bool &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidCommunity(data) {
+      return data.type is string && data.type.size() <= 20 &&
+        data.name is string && data.name.size() <= 80 &&
+        data.username is string && data.username.size() <= 50 &&
+        data.description is string && data.description.size() <= 300 &&
+        data.category is string && data.category.size() <= 50 &&
+        data.privacy is string && data.privacy.size() <= 100 &&
+        data.avatarUri is string && data.avatarUri.size() <= 500 &&
+        data.bannerUri is string && data.bannerUri.size() <= 500 &&
+        data.avatarColorIndex is int &&
+        data.isOwner is bool &&
+        isValidTimestamp(data.updatedAt);
+    }
+
     // Role-based admin config: jokihub.ai@gmail.com is the sole primary admin who can manage assistants
     match /appConfig/{docId} {
       allow get: if isSignedIn() && docId == 'adminRoles';
@@ -393,6 +441,36 @@ service cloud.firestore {
           incoming().diff(existing()).affectedKeys().hasOnly(['duration', 'callType']);
 
         allow delete: if isValidId(userId) && isValidId(callId) && isOwner(userId);
+      }
+
+      match /wallet_transactions/{txId} {
+        allow get, list: if isValidId(userId) && isOwner(userId);
+        allow create, update: if isValidId(userId) && isValidId(txId) && isOwner(userId) && isValidTransaction(incoming());
+        allow delete: if isValidId(userId) && isValidId(txId) && isOwner(userId);
+      }
+
+      match /wallet_commissions/{commId} {
+        allow get, list: if isValidId(userId) && isOwner(userId);
+        allow create, update: if isValidId(userId) && isValidId(commId) && isOwner(userId) && isValidCommission(incoming());
+        allow delete: if isValidId(userId) && isValidId(commId) && isOwner(userId);
+      }
+
+      match /wallet_accounts/{accId} {
+        allow get, list: if isValidId(userId) && isOwner(userId);
+        allow create, update: if isValidId(userId) && isValidId(accId) && isOwner(userId) && isValidBankAccount(incoming());
+        allow delete: if isValidId(userId) && isValidId(accId) && isOwner(userId);
+      }
+
+      match /ads_campaigns/{adId} {
+        allow get, list: if isValidId(userId) && isOwner(userId);
+        allow create, update: if isValidId(userId) && isValidId(adId) && isOwner(userId) && isValidAdCampaign(incoming());
+        allow delete: if isValidId(userId) && isValidId(adId) && isOwner(userId);
+      }
+
+      match /communities/{communityId} {
+        allow get, list: if isValidId(userId) && isOwner(userId);
+        allow create, update: if isValidId(userId) && isValidId(communityId) && isOwner(userId) && isValidCommunity(incoming());
+        allow delete: if isValidId(userId) && isValidId(communityId) && isOwner(userId);
       }
     }
   }
