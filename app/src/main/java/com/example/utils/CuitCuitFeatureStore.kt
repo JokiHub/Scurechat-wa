@@ -2,6 +2,11 @@ package com.example.utils
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.example.data.FirestoreChatRepository
+import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
@@ -180,6 +185,22 @@ object CuitCuitFeatureStore {
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
 
+    private fun getRepository(context: Context): FirestoreChatRepository? {
+        return runCatching {
+            val dbIdRes = context.resources.getIdentifier("firestore_database_id", "string", context.packageName)
+            val dbId = if (dbIdRes != 0) context.getString(dbIdRes) else "cuitcuit-db"
+            val db = FirebaseFirestore.getInstance(dbId)
+            FirestoreChatRepository(db)
+        }.getOrNull()
+    }
+
+    private fun syncToDb(context: Context, block: suspend (FirestoreChatRepository) -> Unit) {
+        val repo = getRepository(context) ?: return
+        CoroutineScope(Dispatchers.IO).launch {
+            runCatching { block(repo) }
+        }
+    }
+
     // --- Auth Session ---
     fun isLoggedIn(context: Context): Boolean =
         prefs(context).getBoolean(KEY_LOGGED_IN, false) // Default false agar selalu mulai dari layar login akun riil
@@ -197,7 +218,11 @@ object CuitCuitFeatureStore {
         prefs(context).getInt(KEY_COIN_BALANCE, 0)
 
     fun setCoinBalance(context: Context, balance: Int) {
-        prefs(context).edit().putInt(KEY_COIN_BALANCE, balance.coerceAtLeast(0)).apply()
+        val coerced = balance.coerceAtLeast(0)
+        prefs(context).edit().putInt(KEY_COIN_BALANCE, coerced).apply()
+        syncToDb(context) { repo ->
+            repo.saveWalletDataToDb(coerced, getRupiahBalance(context), getCommissionBalance(context))
+        }
     }
 
     fun getSelectedBank(context: Context): String =
@@ -248,6 +273,9 @@ object CuitCuitFeatureStore {
             )
         }
         prefs(context).edit().putString(KEY_TX_JSON, arr.toString()).apply()
+        syncToDb(context) { repo ->
+            repo.saveTransactionsToDb(list)
+        }
     }
 
     fun recordTransaction(
@@ -287,7 +315,11 @@ object CuitCuitFeatureStore {
         prefs(context).getLong(KEY_RUPIAH_BALANCE, 0L)
 
     fun setRupiahBalance(context: Context, balance: Long) {
-        prefs(context).edit().putLong(KEY_RUPIAH_BALANCE, balance.coerceAtLeast(0L)).apply()
+        val coerced = balance.coerceAtLeast(0L)
+        prefs(context).edit().putLong(KEY_RUPIAH_BALANCE, coerced).apply()
+        syncToDb(context) { repo ->
+            repo.saveWalletDataToDb(getCoinBalance(context), coerced, getCommissionBalance(context))
+        }
     }
 
     // --- Commission ---
@@ -295,7 +327,11 @@ object CuitCuitFeatureStore {
         prefs(context).getLong(KEY_COMMISSION_BALANCE, 0L)
 
     fun setCommissionBalance(context: Context, balance: Long) {
-        prefs(context).edit().putLong(KEY_COMMISSION_BALANCE, balance.coerceAtLeast(0L)).apply()
+        val coerced = balance.coerceAtLeast(0L)
+        prefs(context).edit().putLong(KEY_COMMISSION_BALANCE, coerced).apply()
+        syncToDb(context) { repo ->
+            repo.saveWalletDataToDb(getCoinBalance(context), getRupiahBalance(context), coerced)
+        }
     }
 
     fun loadCommissions(context: Context): List<CommissionRecord> {
@@ -333,6 +369,9 @@ object CuitCuitFeatureStore {
             )
         }
         prefs(context).edit().putString(KEY_COMMISSIONS_JSON, arr.toString()).apply()
+        syncToDb(context) { repo ->
+            repo.saveCommissionsToDb(list)
+        }
     }
 
     fun claimCommissionToRupiah(context: Context): Long {
@@ -389,6 +428,9 @@ object CuitCuitFeatureStore {
             )
         }
         prefs(context).edit().putString(KEY_SAVED_ACCOUNTS_JSON, arr.toString()).apply()
+        syncToDb(context) { repo ->
+            repo.saveSavedAccountsToDb(list)
+        }
     }
 
     fun addSavedAccount(context: Context, bankName: String, number: String, holder: String): Boolean {
@@ -612,6 +654,9 @@ object CuitCuitFeatureStore {
             )
         }
         prefs(context).edit().putString(KEY_ADS_JSON, arr.toString()).apply()
+        syncToDb(context) { repo ->
+            repo.saveAdsToDb(list)
+        }
     }
 
     // --- Admin & Operational ---

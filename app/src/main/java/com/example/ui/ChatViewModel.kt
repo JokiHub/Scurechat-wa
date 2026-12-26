@@ -15,6 +15,7 @@ import com.example.data.SharedMessagePayload
 import com.example.data.StatusEntity
 import com.example.utils.SettingsPrefs
 import com.example.utils.SoundAndNotificationManager
+import com.example.utils.UserProfile
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.Job
@@ -242,6 +243,28 @@ class ChatViewModel(
             )
                 .onSuccess { refreshDirectorySnapshot() }
                 .onFailure { e -> _uiError.value = e.localizedMessage }
+        }
+    }
+
+    fun updateUserProfile(profile: UserProfile, onSuccess: () -> Unit = {}) {
+        viewModelScope.launch {
+            repository.updateFullUserProfile(
+                name = profile.name,
+                username = profile.username,
+                email = profile.email,
+                phone = profile.phone,
+                bio = profile.bio,
+                avatarUri = profile.avatarUri ?: "",
+                avatarColorIndex = profile.avatarColorIndex
+            )
+                .onSuccess {
+                    SettingsPrefs.saveProfile(app, profile)
+                    refreshDirectorySnapshot()
+                    onSuccess()
+                }
+                .onFailure { e ->
+                    _uiError.value = e.localizedMessage ?: "Gagal menyimpan profil ke database."
+                }
         }
     }
 

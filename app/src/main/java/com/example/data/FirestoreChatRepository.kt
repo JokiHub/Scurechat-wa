@@ -1,7 +1,11 @@
 package com.example.data
 
+import com.example.utils.AdCampaign
+import com.example.utils.CoinTransaction
+import com.example.utils.CommissionRecord
 import com.example.utils.CryptoUtils
 import com.example.utils.OperationType
+import com.example.utils.SavedBankAccount
 import com.example.utils.SearchUtils
 import com.example.utils.handleFirestoreError
 import com.google.firebase.Firebase
@@ -143,6 +147,83 @@ class FirestoreChatRepository(
             dirRef.set(dirPayload, SetOptions.merge()).await()
 
             Result.success(savedProfile)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, docPath)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun loadUserProfile(): Result<FirestoreUserProfile?> {
+        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}"
+        return try {
+            val uid = requireUserId()
+            val docRef = db.collection("users").document(uid)
+            docPath = docRef.path
+            val snapshot = docRef.get().await()
+            val profile = snapshot.toObject(
+                FirestoreUserProfile::class.java,
+                DocumentSnapshot.ServerTimestampBehavior.ESTIMATE
+            )
+            Result.success(profile)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.GET, docPath)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun updateFullUserProfile(
+        name: String,
+        username: String,
+        email: String,
+        phone: String,
+        bio: String,
+        avatarUri: String,
+        avatarColorIndex: Int
+    ): Result<Unit> {
+        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}"
+        return try {
+            val uid = requireUserId()
+            val docRef = db.collection("users").document(uid)
+            docPath = docRef.path
+
+            val safeName = name.trim().ifBlank { "Pengguna CuitCuit" }.take(80)
+            val safeUsername = username.trim().ifBlank { SearchUtils.toUsernameSlug(safeName) }.take(50)
+            val safeEmail = email.trim().take(120)
+            val safePhone = phone.trim().take(40)
+            val safeBio = bio.trim().ifBlank { "Halo! Saya menggunakan CuitCuit." }.take(200)
+
+            val updates = mapOf(
+                "name" to safeName,
+                "username" to safeUsername,
+                "email" to safeEmail,
+                "phone" to safePhone,
+                "bio" to safeBio,
+                "avatarUri" to avatarUri,
+                "avatarColorIndex" to avatarColorIndex.toLong(),
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            docRef.set(updates, SetOptions.merge()).await()
+
+            val dirRef = db.collection("directory").document(uid)
+            val dirPayload = mapOf(
+                "userId" to uid,
+                "name" to safeName.take(80),
+                "nameLower" to safeName.lowercase().take(80),
+                "username" to safeUsername.lowercase().take(50),
+                "phoneNormalized" to SearchUtils.normalizePhoneDigits(safePhone).take(20),
+                "phoneMasked" to maskPhone(safePhone).take(30),
+                "bio" to safeBio.take(200),
+                "avatarColor" to "#108B78",
+                "online" to true,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            dirRef.set(dirPayload, SetOptions.merge()).await()
+
+            Result.success(Unit)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
@@ -897,6 +978,265 @@ class FirestoreChatRepository(
             throw e
         } catch (e: Exception) {
             handleFirestoreError(e, OperationType.DELETE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun saveWalletDataToDb(
+        coinBalance: Int,
+        rupiahBalance: Long,
+        commissionBalance: Long
+    ): Result<Unit> {
+        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}"
+        return try {
+            val uid = requireUserId()
+            val docRef = db.collection("users").document(uid)
+            docPath = docRef.path
+            val updates = mapOf(
+                "coinBalance" to coinBalance.toLong(),
+                "rupiahBalance" to rupiahBalance,
+                "commissionBalance" to commissionBalance,
+                "updatedAt" to FieldValue.serverTimestamp()
+            )
+            docRef.set(updates, SetOptions.merge()).await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, docPath)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun loadWalletDataFromDb(): Result<Map<String, Any>> {
+        var docPath = "users/${auth.currentUser?.uid ?: "unauthenticated"}"
+        return try {
+            val uid = requireUserId()
+            val docRef = db.collection("users").document(uid)
+            docPath = docRef.path
+            val snapshot = docRef.get().await()
+            val data = snapshot.data.orEmpty()
+            Result.success(data)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.GET, docPath)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun saveTransactionsToDb(transactions: List<CoinTransaction>): Result<Unit> {
+        var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/wallet_transactions"
+        return try {
+            val uid = requireUserId()
+            val colRef = db.collection("users").document(uid).collection("wallet_transactions")
+            path = colRef.path
+            val batch = db.batch()
+            transactions.forEach { tx ->
+                val ref = if (tx.id.isNotBlank()) colRef.document(tx.id) else colRef.document()
+                val payload = mapOf(
+                    "title" to tx.title,
+                    "amount" to tx.amount.toLong(),
+                    "dateLabel" to tx.dateLabel,
+                    "bank" to tx.bank,
+                    "category" to tx.category,
+                    "currency" to tx.currency,
+                    "status" to tx.status,
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+                batch.set(ref, payload, SetOptions.merge())
+            }
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun loadTransactionsFromDb(): Result<List<CoinTransaction>> {
+        var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/wallet_transactions"
+        return try {
+            val uid = requireUserId()
+            val colRef = db.collection("users").document(uid).collection("wallet_transactions")
+            path = colRef.path
+            val snapshot = colRef.get().await()
+            val list = snapshot.documents.map { doc ->
+                CoinTransaction(
+                    id = doc.id,
+                    title = doc.getString("title").orEmpty(),
+                    amount = doc.getLong("amount")?.toInt() ?: 0,
+                    dateLabel = doc.getString("dateLabel").orEmpty(),
+                    bank = doc.getString("bank").orEmpty(),
+                    category = doc.getString("category").orEmpty(),
+                    currency = doc.getString("currency").orEmpty(),
+                    status = doc.getString("status").orEmpty()
+                )
+            }
+            Result.success(list)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.LIST, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun saveCommissionsToDb(commissions: List<CommissionRecord>): Result<Unit> {
+        var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/wallet_commissions"
+        return try {
+            val uid = requireUserId()
+            val colRef = db.collection("users").document(uid).collection("wallet_commissions")
+            path = colRef.path
+            val batch = db.batch()
+            commissions.forEach { c ->
+                val ref = if (c.id.isNotBlank()) colRef.document(c.id) else colRef.document()
+                val payload = mapOf(
+                    "source" to c.source,
+                    "amountRupiah" to c.amountRupiah,
+                    "dateLabel" to c.dateLabel,
+                    "claimed" to c.claimed,
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+                batch.set(ref, payload, SetOptions.merge())
+            }
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun loadCommissionsFromDb(): Result<List<CommissionRecord>> {
+        var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/wallet_commissions"
+        return try {
+            val uid = requireUserId()
+            val colRef = db.collection("users").document(uid).collection("wallet_commissions")
+            path = colRef.path
+            val snapshot = colRef.get().await()
+            val list = snapshot.documents.map { doc ->
+                CommissionRecord(
+                    id = doc.id,
+                    source = doc.getString("source").orEmpty(),
+                    amountRupiah = doc.getLong("amountRupiah") ?: 0L,
+                    dateLabel = doc.getString("dateLabel").orEmpty(),
+                    claimed = doc.getBoolean("claimed") ?: false
+                )
+            }
+            Result.success(list)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.LIST, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun saveSavedAccountsToDb(accounts: List<SavedBankAccount>): Result<Unit> {
+        var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/wallet_accounts"
+        return try {
+            val uid = requireUserId()
+            val colRef = db.collection("users").document(uid).collection("wallet_accounts")
+            path = colRef.path
+            val batch = db.batch()
+            accounts.forEach { a ->
+                val ref = if (a.id.isNotBlank()) colRef.document(a.id) else colRef.document()
+                val payload = mapOf(
+                    "bankName" to a.bankName,
+                    "accountNumber" to a.accountNumber,
+                    "holderName" to a.holderName,
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+                batch.set(ref, payload, SetOptions.merge())
+            }
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun loadSavedAccountsFromDb(): Result<List<SavedBankAccount>> {
+        var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/wallet_accounts"
+        return try {
+            val uid = requireUserId()
+            val colRef = db.collection("users").document(uid).collection("wallet_accounts")
+            path = colRef.path
+            val snapshot = colRef.get().await()
+            val list = snapshot.documents.map { doc ->
+                SavedBankAccount(
+                    id = doc.id,
+                    bankName = doc.getString("bankName").orEmpty(),
+                    accountNumber = doc.getString("accountNumber").orEmpty(),
+                    holderName = doc.getString("holderName").orEmpty()
+                )
+            }
+            Result.success(list)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.LIST, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun saveAdsToDb(ads: List<AdCampaign>): Result<Unit> {
+        var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/ads_campaigns"
+        return try {
+            val uid = requireUserId()
+            val colRef = db.collection("users").document(uid).collection("ads_campaigns")
+            path = colRef.path
+            val batch = db.batch()
+            ads.forEach { ad ->
+                val ref = if (ad.id.isNotBlank()) colRef.document(ad.id) else colRef.document()
+                val payload = mapOf(
+                    "title" to ad.title,
+                    "type" to ad.type,
+                    "target" to ad.target,
+                    "isActive" to ad.isActive,
+                    "createdAt" to FieldValue.serverTimestamp()
+                )
+                batch.set(ref, payload, SetOptions.merge())
+            }
+            batch.commit().await()
+            Result.success(Unit)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.WRITE, path)
+            Result.failure(e)
+        }
+    }
+
+    suspend fun loadAdsFromDb(): Result<List<AdCampaign>> {
+        var path = "users/${auth.currentUser?.uid ?: "unauthenticated"}/ads_campaigns"
+        return try {
+            val uid = requireUserId()
+            val colRef = db.collection("users").document(uid).collection("ads_campaigns")
+            path = colRef.path
+            val snapshot = colRef.get().await()
+            val list = snapshot.documents.map { doc ->
+                AdCampaign(
+                    id = doc.id,
+                    title = doc.getString("title").orEmpty(),
+                    type = doc.getString("type").orEmpty(),
+                    target = doc.getString("target").orEmpty(),
+                    isActive = doc.getBoolean("isActive") ?: true
+                )
+            }
+            Result.success(list)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            handleFirestoreError(e, OperationType.LIST, path)
             Result.failure(e)
         }
     }

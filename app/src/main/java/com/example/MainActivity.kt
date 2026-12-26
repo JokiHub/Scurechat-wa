@@ -72,6 +72,10 @@ class MainActivity : ComponentActivity() {
                 FirestoreChatRepository(firestoreDb)
             }
 
+            var currentSettings by remember { mutableStateOf(SettingsPrefs.loadSettings(context)) }
+            var themeMode by remember { mutableStateOf(currentSettings.themeMode) }
+            var themePresetId by remember { mutableStateOf(currentSettings.themePresetId) }
+
             var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
             var pendingDisplayName by remember { mutableStateOf<String?>(null) }
             var pendingBio by remember { mutableStateOf<String?>(null) }
@@ -92,10 +96,6 @@ class MainActivity : ComponentActivity() {
                 Firebase.auth.addAuthStateListener(authListener)
                 onDispose { Firebase.auth.removeAuthStateListener(authListener) }
             }
-
-            var currentSettings by remember { mutableStateOf(SettingsPrefs.loadSettings(context)) }
-            var themeMode by remember { mutableStateOf(currentSettings.themeMode) }
-            var themePresetId by remember { mutableStateOf(currentSettings.themePresetId) }
 
             val lifecycleOwner = LocalLifecycleOwner.current
             DisposableEffect(lifecycleOwner) {
@@ -126,7 +126,6 @@ class MainActivity : ComponentActivity() {
                             onAuthenticated = { displayName, bio, _ ->
                                 pendingDisplayName = displayName
                                 pendingBio = bio
-<<<<<<< HEAD
                                 val authUser = Firebase.auth.currentUser
                                 currentUser = authUser
                                 if (authUser != null) {
@@ -137,10 +136,6 @@ class MainActivity : ComponentActivity() {
                                 }
                                 themeMode = currentSettings.themeMode
                                 themePresetId = currentSettings.themePresetId
-=======
-                                currentUser = Firebase.auth.currentUser
-                                currentSettings = SettingsPrefs.loadSettings(context)
->>>>>>> 23cc560e8abf3ac4200029605fcb086485cb91c7
                             }
                         )
                     }

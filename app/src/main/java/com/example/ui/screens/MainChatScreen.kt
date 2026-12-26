@@ -60,6 +60,7 @@ import com.example.utils.AdminRole
 import com.example.utils.AdminRoleManager
 import com.example.utils.AdminRoleState
 import com.example.utils.SearchUtils
+import com.example.utils.UserProfile
 import com.google.firebase.Firebase
 import com.google.firebase.auth.auth
 import kotlinx.coroutines.launch
@@ -96,7 +97,8 @@ fun MainChatScreen(
     onPostStatus: (String) -> Unit,
     onCallClick: (String, String, Boolean) -> Unit,
     onThemePresetChange: (String) -> Unit = {},
-    onLogout: () -> Unit = {}
+    onLogout: () -> Unit = {},
+    onUpdateProfile: (UserProfile, () -> Unit) -> Unit = { _, cb -> cb() }
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -609,7 +611,8 @@ fun MainChatScreen(
                         4 -> SettingsTab(
                             onThemePresetChange = onThemePresetChange,
                             totalContacts = contacts.size,
-                            onLogout = onLogout
+                            onLogout = onLogout,
+                            onUpdateProfile = onUpdateProfile
                         )
                     }
                 }

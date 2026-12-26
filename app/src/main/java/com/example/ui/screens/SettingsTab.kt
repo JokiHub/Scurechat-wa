@@ -34,6 +34,7 @@ import androidx.compose.ui.unit.dp
 import coil.compose.AsyncImage
 import com.example.ui.theme.AvatarColors
 import com.example.utils.SettingsPrefs
+import com.example.utils.UserProfile
 
 private enum class SettingsDialogType {
     EDIT_PROFILE,
@@ -49,7 +50,8 @@ private enum class SettingsDialogType {
 fun SettingsTab(
     onThemePresetChange: (String) -> Unit = {},
     totalContacts: Int = 0,
-    onLogout: () -> Unit = {}
+    onLogout: () -> Unit = {},
+    onUpdateProfile: (UserProfile, () -> Unit) -> Unit = { _, cb -> cb() }
 ) {
     val context = LocalContext.current
     val activeUid = remember { SettingsPrefs.getActiveAccountUid(context) }
@@ -266,10 +268,11 @@ fun SettingsTab(
                 profile = profile,
                 onDismiss = { activeDialog = null },
                 onSave = { updated ->
-                    profile = updated
-                    SettingsPrefs.saveProfile(context, updated)
-                    Toast.makeText(context, "Profil disimpan", Toast.LENGTH_SHORT).show()
-                    activeDialog = null
+                    onUpdateProfile(updated) {
+                        profile = updated
+                        Toast.makeText(context, "Profil disimpan ke database", Toast.LENGTH_SHORT).show()
+                        activeDialog = null
+                    }
                 }
             )
         }

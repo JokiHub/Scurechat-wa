@@ -16,6 +16,7 @@ data class FirestoreUserProfile(
     val email: String = "",
     val phone: String = "",
     val bio: String = "",
+    val avatarUri: String = "",
     val avatarColorIndex: Long = 4L,
     val coinBalance: Long = 0L,
     val plan: String = "Gratis",
