@@ -283,36 +283,26 @@ fun AuthScreen(
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                modifier = Modifier.padding(bottom = 24.dp)
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 24.dp),
+                contentAlignment = Alignment.Center
             ) {
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(22.dp),
                     color = CuitSurface,
                     border = BorderStroke(1.dp, CuitBorder),
-                    modifier = Modifier.size(46.dp)
+                    modifier = Modifier.size(92.dp),
+                    shadowElevation = 4.dp
                 ) {
-                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(6.dp)) {
+                    Box(contentAlignment = Alignment.Center, modifier = Modifier.padding(10.dp)) {
                         Image(
                             painter = painterResource(id = R.drawable.cuitcuit_logo),
                             contentDescription = "CuitCuit"
                         )
                     }
                 }
-                Text(
-                    text = buildAnnotatedString {
-                        withStyle(SpanStyle(color = CuitHeading, fontWeight = FontWeight.Bold)) {
-                            append("cuit ")
-                        }
-                        withStyle(SpanStyle(color = CuitPrimary, fontWeight = FontWeight.Bold)) {
-                            append("cuit")
-                        }
-                    },
-                    fontSize = 32.sp,
-                    letterSpacing = (-1.6).sp
-                )
             }
 
             Surface(

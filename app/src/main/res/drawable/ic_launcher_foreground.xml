@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/secure_chat_icon_1798210170875"
+        android:drawable="@drawable/cuitcuit_logo"
         android:gravity="center" />
 </layer-list>
