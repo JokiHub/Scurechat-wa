@@ -2,6 +2,13 @@ package com.example.utils
 
 import android.content.Context
 import android.content.SharedPreferences
+import com.google.firebase.Firebase
+import com.google.firebase.auth.auth
+import com.google.firebase.firestore.FirebaseFirestore
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.tasks.await
 import org.json.JSONArray
 import org.json.JSONObject
 import java.util.UUID
@@ -140,11 +147,43 @@ object GroupPageStore {
                     put("avatarColorIndex", item.avatarColorIndex)
                     put("metricLabel", item.metricLabel)
                     put("ageLabel", item.ageLabel)
-                    put("isOwner", item.isOwner)
+                    put("isOwner", true)
                 }
             )
         }
         prefs(context).edit().putString(KEY_ITEMS, arr.toString()).apply()
+        runCatching {
+            val uid = com.google.firebase.Firebase.auth.currentUser?.uid
+            if (!uid.isNullOrBlank()) {
+                val dbIdRes = context.resources.getIdentifier("firestore_database_id", "string", context.packageName)
+                val dbId = if (dbIdRes != 0) context.getString(dbIdRes) else "cuitcuit-db"
+                val db = FirebaseFirestore.getInstance(dbId)
+                val colRef = db.collection("users").document(uid).collection("communities")
+                val batch = db.batch()
+                items.forEach { item ->
+                    val ref = colRef.document(item.id)
+                    val payload = mapOf(
+                        "type" to item.type.name,
+                        "name" to item.name,
+                        "username" to item.username,
+                        "description" to item.description,
+                        "category" to item.category,
+                        "privacy" to item.privacy,
+                        "avatarUri" to (item.avatarUri ?: ""),
+                        "bannerUri" to (item.bannerUri ?: ""),
+                        "avatarColorIndex" to item.avatarColorIndex,
+                        "metricLabel" to item.metricLabel,
+                        "ageLabel" to item.ageLabel,
+                        "isOwner" to true,
+                        "updatedAt" to com.google.firebase.firestore.FieldValue.serverTimestamp()
+                    )
+                    batch.set(ref, payload, com.google.firebase.firestore.SetOptions.merge())
+                }
+                kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
+                    runCatching { batch.commit().await() }
+                }
+            }
+        }
     }
 
     fun slugify(input: String): String =

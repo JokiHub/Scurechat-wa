@@ -740,6 +740,25 @@ class FirestoreChatRepository(
             val peerUid = resolvePeerUidForContact(contact)
             val safeSenderName = senderDisplayName.trim().ifBlank { "Pengguna CuitCuit" }.take(80)
 
+            if (payload.msgType == "gift" && payload.giftCoins > 0L) {
+                val senderDocRef = db.collection("users").document(uid)
+                val senderSnap = senderDocRef.get().await()
+                val currentCoinBalance = senderSnap.getLong("coinBalance") ?: 0L
+                if (currentCoinBalance < payload.giftCoins) {
+                    return Result.failure(Exception("Saldo koin tidak mencukupi untuk mengirim gift (${payload.giftCoins} Koin). Saldo Anda: $currentCoinBalance Koin."))
+                }
+                val newSenderCoins = currentCoinBalance - payload.giftCoins
+                senderDocRef.update("coinBalance", newSenderCoins).await()
+
+                if (peerUid != null) {
+                    val recipientDocRef = db.collection("users").document(peerUid)
+                    val recipientSnap = recipientDocRef.get().await()
+                    val recipientCoins = recipientSnap.getLong("coinBalance") ?: 0L
+                    val newRecipientCoins = recipientCoins + payload.giftCoins
+                    recipientDocRef.update("coinBalance", newRecipientCoins).await()
+                }
+            }
+
             if (peerUid != null) {
                 val convId = conversationIdFor(uid, peerUid)
                 val convRef = db.collection("conversations").document(convId)
